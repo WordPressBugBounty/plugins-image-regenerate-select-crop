@@ -40,18 +40,59 @@ function add_media_overrides() { // phpcs:ignore
 }
 
 /**
+ * Media modal custom styles.
+ */
+function media_modal_custom_style() {
+	?>
+	<style>
+	li.attachment::after {
+		display: -webkit-box;
+		line-height: 1.6;
+		overflow: hidden;
+		-webkit-line-clamp: 2;
+		-webkit-box-orient: vertical;
+	}
+	li.attachment:has(.sirsc-buttons)::after {
+		bottom: 3.5rem !important;
+	}
+	li.attachment:not(:has(.sirsc-buttons)) {
+		margin-bottom: 3rem !important;
+	}
+	li.attachment .sirsc-buttons {
+		--tiny-size: 2rem;
+		--button-size: 2rem;
+
+		background: #fffc;
+		box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .1);
+		display: flex;
+		justify-content: space-evenly;
+		padding: 0.5rem 0.25rem;
+		position: relative;
+		width: 100%;
+	}
+	</style>
+	<?php
+}
+
+/**
  * Media overrides.
  */
 function override_media_templates() {
 	include_once __DIR__ . '/parts/media-template-1.php';
 	include_once __DIR__ . '/parts/media-template-3.php';
+
+	media_modal_custom_style();
 }
 
 /**
  * Media overrides.
  */
 function override_media_details_templates() {
+	// The tiles (so that another image can be processed without losing the current selection) and the details sidebar.
+	include_once __DIR__ . '/parts/media-template-1.php';
 	include_once __DIR__ . '/parts/media-template-2.php';
+
+	media_modal_custom_style();
 }
 
 /**
@@ -66,7 +107,6 @@ function media_template_buttons() {
 	</div>
 	<?php
 }
-
 
 /**
  * Return the svg logo of the plugin.

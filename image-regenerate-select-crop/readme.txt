@@ -3,8 +3,8 @@ Contributors: Iulia Cazan
 Donate link: https://www.paypal.com/cgi-bin/webscr?cmd=_s-xclick&hosted_button_id=JJA37EHZXWUTJ
 Tags: image optimization, crop, regenerate, cleanup, bulk regenerate
 Requires at least: 5.3
-Tested up to: 7.1
-Stable tag: 8.2.2
+Tested up to: 7.2
+Stable tag: 9.0.0
 Requires PHP: 7.3.5
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -67,11 +67,22 @@ https://youtu.be/3hRSXMx3dcU
 
 
 == Changelog ==
-= 8.2.2 =
-* Tested up to 7.1.0
-* Added the sub-size sharpen option
-* Harmonized the rounding valued for sub-sizes
-
+= 9.0.0 =
+* Tested up to 7.2
+* PHP 8.5 compatibility updates
+* WordPress 7.2 compatibility: fixes the truncated file names of the sub-sizes generated in the browser (the file name filter assumed that the numeric suffix was still present after the core sideload had removed it)
+* WordPress 7.2 compatibility: removes the sub-size files generated in the browser that are not kept in the attachment metadata (e.g. the sizes ignored in the settings), the new filter `sirsc_cleanup_unreferenced_subsizes` allows to opt out
+* WordPress 7.2 compatibility: fixes the Media Library grid view upload that did nothing (the sub-sizes buttons template read the mime type of an item that was still uploading)
+* Added the Image Details, Regenerate and Raw Cleanup buttons on the tiles of the media modal opened from the post editor (shown on hover or when selected)
+* Hardens the settings import: only the plugin options are imported and no objects are created from the imported string
+* Repaired the missing full image dimensions in the legacy attachment metadata when the sizes are regenerated (avoids the PHP 8.5 null array offset deprecation in the core srcset code)
+* Fixed the sub-sizes of JPEG images with an EXIF orientation (phone photos) being made in a mix of orientations
+* Fixed the "only missing" placeholders mode that replaced an existing SVG with a placeholder
+* Fixed the files count of the Uploads Folder Info and Uploads Inspector summaries (the number of folders was subtracted)
+* Fixed a bulk action that was reported as scheduled but did not run when an obsolete entry of the same task was still stored
+* Fixed the removal of the previous file of a sub-size that gets replaced by a regenerated one (e.g. the partial crops left behind for the images smaller than the sub-size)
+* Fixed the settings of the post type not being applied when an image is uploaded (they were replaced by the global ones)
+* Fixed the sub-sizes left without a file when the original is forced to a size smaller than the other sizes (the missing ones are rebuilt on upload)
 
 See the [changelog](https://plugins.svn.wordpress.org/image-regenerate-select-crop/trunk/changelog.txt) for detailed information on changes made in the earlier versions.
 

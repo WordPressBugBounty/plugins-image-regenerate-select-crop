@@ -101,6 +101,26 @@ class SIRSC_Adons_Import_Export {
 	}
 
 	/**
+	 * Check if a value is or contains an object (the options of the plugin are only scalars and arrays).
+	 *
+	 * @param  mixed $value The value.
+	 * @return bool
+	 */
+	public static function contains_object( $value ): bool {
+		if ( is_object( $value ) ) {
+			return true;
+		}
+		if ( is_array( $value ) ) {
+			foreach ( $value as $item ) {
+				if ( self::contains_object( $item ) ) {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
+	/**
 	 * Maybe import settings.
 	 */
 	public static function maybe_import_settings() {
@@ -111,9 +131,15 @@ class SIRSC_Adons_Import_Export {
 				// Maybe update settings.
 				$set = filter_input( INPUT_POST, 'sirsc-import-settings', FILTER_DEFAULT );
 				if ( ! empty( $set ) ) {
-					$array = maybe_unserialize( $set );
+					// Never instantiate objects from the imported string, and only touch the options that the export contains.
+					$array = is_serialized( $set ) ? unserialize( $set, [ 'allowed_classes' => false ] ) : false; // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_unserialize
+					self::get_options();
 					if ( is_array( $array ) && ! empty( $array ) ) {
 						foreach ( $array as $key => $value ) {
+							if ( ! in_array( $key, self::$options, true ) || self::contains_object( $value ) ) {
+								// Not one of the plugin options, or the value holds an object.
+								continue;
+							}
 							if ( empty( $value ) ) {
 								delete_option( $key );
 							} else {

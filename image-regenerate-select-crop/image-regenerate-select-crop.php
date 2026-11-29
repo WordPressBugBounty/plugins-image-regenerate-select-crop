@@ -5,7 +5,7 @@
  * Description: Regenerate and crop the images, see details and use additional actions for image sizes and generated sub-sizes, clean up, placeholders, custom rules, register new image sizes, crop medium settings, WP-CLI commands, optimize images.
  * Text Domain: sirsc
  * Domain Path: /langs
- * Version:     8.2.2
+ * Version:     9.0.0
  * Author:      Iulia Cazan
  * Author URI:  https://profiles.wordpress.org/iulia-cazan
  * Donate link: https://www.paypal.com/cgi-bin/webscr?cmd=_s-xclick&hosted_button_id=JJA37EHZXWUTJ
@@ -34,8 +34,8 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'SIRSC_VER', 8.22 );
-define( 'SIRSC_VER_TEXT', '8.2.2' );
+define( 'SIRSC_VER', 9.00 );
+define( 'SIRSC_VER_TEXT', '9.0.0' );
 define( 'SIRSC_FILE', __FILE__ );
 define( 'SIRSC_DIR', \plugin_dir_path( __FILE__ ) );
 define( 'SIRSC_URL', \plugin_dir_url( __FILE__ ) );
@@ -403,6 +403,10 @@ class SIRSC_Image_Regenerate_Select_Crop {
 	 */
 	public static function filter_ignore_global_image_sizes( $sizes, $metadata = [], $attachment_id = 0 ) {
 		$sizes = self::assess_all_wp_sizes();
+		if ( (int) $attachment_id > 0 ) {
+			// Apply the settings of the post type (and the custom rules) of this attachment, not only the global ones.
+			self::load_settings_for_post_id( (int) $attachment_id );
+		}
 		if ( ! empty( self::$settings['complete_global_ignore'] ) ) {
 			foreach ( self::$settings['complete_global_ignore'] as $s ) {
 				if ( isset( $sizes[ $s ] ) ) {
@@ -514,6 +518,31 @@ class SIRSC_Image_Regenerate_Select_Crop {
 		static $cache = [];
 		if ( ! isset( $cache[ $file ] ) ) {
 			$cache[ $file ] = @getimagesize( $file ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+		}
+		return $cache[ $file ];
+	}
+
+	/**
+	 * Image size as it is displayed: the width and height are swapped when the EXIF orientation turns the image by 90 degrees
+	 * (the image editor rotates the pixels before resizing, so the sub-sizes must be computed on the rotated dimensions).
+	 *
+	 * @param  string $file The file path.
+	 * @return array|false
+	 */
+	public static function cached_displayed_imagesize( string $file ) {
+		static $cache = [];
+		if ( ! isset( $cache[ $file ] ) ) {
+			$size = self::cached_getimagesize( $file );
+			if ( ! empty( $size[0] ) && ! empty( $size[1] ) && is_callable( 'exif_read_data' ) && IMAGETYPE_JPEG === ( $size[2] ?? 0 ) ) {
+				$exif = @exif_read_data( $file, 'IFD0' ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+				if ( ! empty( $exif['Orientation'] ) && in_array( (int) $exif['Orientation'], [ 5, 6, 7, 8 ], true ) ) {
+					$tmp     = $size[0];
+					$size[0] = $size[1];
+					$size[1] = $tmp;
+					$size[3] = 'width="' . $size[0] . '" height="' . $size[1] . '"';
+				}
+			}
+			$cache[ $file ] = $size;
 		}
 		return $cache[ $file ];
 	}
@@ -1494,7 +1523,8 @@ class SIRSC_Image_Regenerate_Select_Crop {
 		}
 
 		// The post did not matched any of the cusom rule.
-		self::$settings = self::get_post_type_settings( $type );
+		// (get_post_type_settings() sets the settings itself, it does not return them).
+		self::get_post_type_settings( ! empty( $parent_type ) ? $parent_type : $type );
 	}
 
 	/**
@@ -1775,6 +1805,18 @@ class SIRSC_Image_Regenerate_Select_Crop {
 			}
 		}
 
+		if ( empty( $metadata['width'] ) || empty( $metadata['height'] ) ) {
+			// Legacy metadata without the full image dimensions (core fails with null array offsets on PHP 8.5): repair it.
+			$dims = ! empty( $filename ) && file_exists( $filename ) ? wp_getimagesize( $filename ) : false;
+			if ( ! empty( $dims[0] ) && ! empty( $dims[1] ) ) {
+				$metadata['width']  = (int) $dims[0];
+				$metadata['height'] = (int) $dims[1];
+				wp_update_attachment_metadata( $id, $metadata );
+				$initial_m = $metadata;
+				\SIRSC\Helper\debug( 'REPAIRED THE FULL IMAGE DIMENSIONS ' . $dims[0] . 'x' . $dims[1], true, true );
+			}
+		}
+
 		if ( true === $first_time_replace ) {
 			// Do the switch.
 			\SIRSC\Helper\debug( 'REPLACE ORIGINAL', true, true );
@@ -1807,7 +1849,7 @@ class SIRSC_Image_Regenerate_Select_Crop {
 
 				$execute = self::check_if_execute_size( $metadata, $size_name, $size_info, $from_file, $force_check );
 				if ( ! empty( $execute ) || $allow_upscale ) {
-					$generated = ! empty( $meta['sizes'][ $size_name ] ) ? $meta['sizes'][ $size_name ] : false;
+					$generated = ! empty( $metadata['sizes'][ $size_name ] ) ? $metadata['sizes'][ $size_name ] : false;
 
 					$saved = self::image_editor( $id, $from_file, $size_name, $size_info, $small_crop, $force_quality );
 					if ( ! empty( $saved ) ) {
@@ -1832,8 +1874,13 @@ class SIRSC_Image_Regenerate_Select_Crop {
 
 							if ( $assess ) {
 								// Previously a file generated that does not match the expected dimensions.
-								$previous = \SIRSC\Helper\get_subsize_path( $id, $size_name, $meta );
-								if ( ! empty( $previous ) ) {
+								$previous = \SIRSC\Helper\get_subsize_path( $id, $size_name, $metadata );
+								// Never remove the full image (a forced original size points to the same file).
+								$is_full = ! empty( $previous ) && (
+									wp_normalize_path( $previous ) === wp_normalize_path( (string) get_attached_file( $id ) )
+									|| ( ! empty( $metadata['original_image'] ) && wp_basename( $previous ) === $metadata['original_image'] )
+								);
+								if ( ! empty( $previous ) && ! $is_full && ( empty( $saved['path'] ) || wp_normalize_path( $previous ) !== wp_normalize_path( $saved['path'] ) ) ) {
 									\wp_delete_file( $previous );
 								}
 							}
@@ -2132,7 +2179,7 @@ class SIRSC_Image_Regenerate_Select_Crop {
 			$force_quality = self::editor_set_custom_quality( $name, $mime_type, 0 );
 		}
 
-		$image_size = self::cached_getimagesize( $file );
+		$image_size = self::cached_displayed_imagesize( $file );
 		if ( $is_swap ) {
 			$estimated = self::decide_estimated_size( $image_size, $name );
 		} else {
@@ -2811,7 +2858,7 @@ class SIRSC_Image_Regenerate_Select_Crop {
 
 		if ( $size['width'] < $size['height'] ) {
 			// Portrait.
-			$tmp = self::decide_estimated_size( $imagesize, self::$settings['force_original_to'] );
+			$tmp = self::decide_estimated_size( $isize, self::$settings['force_original_to'] );
 
 			$estimated[0] = $tmp[0] ?? 0;
 		}
@@ -3057,6 +3104,34 @@ class SIRSC_Image_Regenerate_Select_Crop {
 	}
 
 	/**
+	 * Rebuild the sub-sizes that are in the metadata but whose file is gone (e.g. a forced original smaller than the other
+	 * sizes: the files computed from the initial image no longer match the new full image and are cleaned up as temporary).
+	 *
+	 * @param int $attachment_id The attachment ID.
+	 */
+	public static function rebuild_sizes_with_missing_files( int $attachment_id ) {
+		$metadata = wp_get_attachment_metadata( $attachment_id );
+		$file     = get_attached_file( $attachment_id );
+		if ( empty( $metadata['sizes'] ) || ! is_array( $metadata['sizes'] ) || empty( $file ) ) {
+			return;
+		}
+
+		$dir     = trailingslashit( dirname( $file ) );
+		$missing = false;
+		foreach ( $metadata['sizes'] as $name => $info ) {
+			if ( ! empty( $info['file'] ) && ! file_exists( $dir . $info['file'] ) ) {
+				unset( $metadata['sizes'][ $name ] );
+				$missing = true;
+			}
+		}
+
+		if ( $missing ) {
+			wp_update_attachment_metadata( $attachment_id, $metadata );
+			\SIRSC\Helper\make_images_if_not_exists( $attachment_id, 'all', '', 0, false );
+		}
+	}
+
+	/**
 	 * Cleanup before releasing the atachment metadata on upload.
 	 *
 	 * @param  int $attachment_id The attachment ID.
@@ -3064,6 +3139,7 @@ class SIRSC_Image_Regenerate_Select_Crop {
 	 */
 	public static function cleanup_before_releasing_the_metadata_on_upload( $attachment_id ) {
 		self::assess_tmp_artefacts( (int) $attachment_id );
+		self::rebuild_sizes_with_missing_files( (int) $attachment_id );
 
 		$filter_out = wp_get_attachment_metadata( $attachment_id );
 
@@ -3150,7 +3226,108 @@ class SIRSC_Image_Regenerate_Select_Crop {
 			update_post_meta( $attachment_id, '_wp_attachment_metadata', $filter_out );
 		}
 
+		self::cleanup_unreferenced_subsizes( (int) $attachment_id, $filter_out );
+
 		return $filter_out;
+	}
+
+	/**
+	 * Delete the sub-size files of an attachment that its metadata does not reference.
+	 *
+	 * The client-side media processing (WordPress 7.2+) generates in the browser every registered image size, including
+	 * the ones that are ignored in the plugin settings, and uploads them through the REST sideload. The plugin keeps in
+	 * the metadata only the sizes that are allowed, so the other files would stay on the disk, unused and out of reach of
+	 * the cleanup tools (these work from the metadata). This runs only for REST uploads, once the metadata is final, and
+	 * only deletes `<name>-<width>x<height>.<ext>` files of this attachment that no other attachment owns.
+	 *
+	 * @param  int   $attachment_id Attachment ID.
+	 * @param  array $metadata      The final attachment metadata.
+	 * @return int The number of deleted files.
+	 */
+	public static function cleanup_unreferenced_subsizes( int $attachment_id, $metadata = [] ): int {
+		if ( ! defined( 'REST_REQUEST' ) || ! REST_REQUEST || empty( $metadata['file'] ) || ! is_array( $metadata ) ) {
+			// Fail-fast, only the REST (client-side processing) uploads can leave such files.
+			return 0;
+		}
+
+		/**
+		 * Filters if the unreferenced sub-size files of an attachment are deleted after a REST upload.
+		 *
+		 * @param bool  $delete        Whether to delete these files, default true.
+		 * @param int   $attachment_id Attachment ID.
+		 * @param array $metadata      The final attachment metadata.
+		 */
+		if ( false === apply_filters( 'sirsc_cleanup_unreferenced_subsizes', true, $attachment_id, $metadata ) ) {
+			return 0;
+		}
+
+		$uploads = wp_get_upload_dir();
+		$subdir  = dirname( $metadata['file'] );
+		$dir     = trailingslashit( $uploads['basedir'] ) . ( '.' === $subdir ? '' : trailingslashit( $subdir ) );
+		$ext     = pathinfo( $metadata['file'], PATHINFO_EXTENSION );
+		if ( empty( $ext ) || ! is_dir( $dir ) ) {
+			return 0;
+		}
+
+		$keep  = [ wp_basename( $metadata['file'] ) ];
+		$bases = [ pathinfo( $metadata['file'], PATHINFO_FILENAME ) ];
+		if ( ! empty( $metadata['original_image'] ) ) {
+			$keep[]  = $metadata['original_image'];
+			$bases[] = pathinfo( $metadata['original_image'], PATHINFO_FILENAME );
+		}
+		foreach ( (array) ( $metadata['sizes'] ?? [] ) as $size ) {
+			if ( ! empty( $size['file'] ) ) {
+				$keep[] = $size['file'];
+			}
+		}
+
+		$bases = array_unique( array_filter( array_merge( $bases, array_map( fn( $b ) => preg_replace( '/-scaled$/', '', $b ), $bases ) ) ) );
+		$files = scandir( $dir );
+		if ( empty( $files ) ) {
+			return 0;
+		}
+
+		$deleted = 0;
+		foreach ( $files as $file ) {
+			if ( in_array( $file, $keep, true ) ) {
+				continue;
+			}
+
+			foreach ( $bases as $base ) {
+				$pattern = '/^' . preg_quote( $base, '/' ) . '(?:-scaled)?-\d+x\d+(?:-\d+)?\.' . preg_quote( $ext, '/' ) . '$/i';
+				if ( ! preg_match( $pattern, $file ) || self::file_belongs_to_another_attachment( $attachment_id, $subdir, $file ) ) {
+					continue;
+				}
+
+				wp_delete_file( $dir . $file );
+				\SIRSC\Helper\debug( 'Removed the unreferenced sub-size file ' . $file . ' of ' . $attachment_id, true, true );
+				++$deleted;
+				break;
+			}
+		}
+
+		return $deleted;
+	}
+
+	/**
+	 * Check if a file in the uploads folder is the main file or a sub-size of an attachment other than the given one.
+	 *
+	 * @param  int    $attachment_id The attachment that is being processed.
+	 * @param  string $subdir        The uploads sub-folder of the file (e.g. 2026/11).
+	 * @param  string $file          The file name.
+	 * @return bool
+	 */
+	public static function file_belongs_to_another_attachment( int $attachment_id, string $subdir, string $file ): bool {
+		global $wpdb;
+
+		$relative = ( '.' === $subdir ? '' : $subdir . '/' ) . $file;
+		$main     = $wpdb->get_var( $wpdb->prepare( "SELECT post_id FROM {$wpdb->postmeta} WHERE meta_key = '_wp_attached_file' AND meta_value = %s AND post_id <> %d LIMIT 1", $relative, $attachment_id ) ); // phpcs:ignore
+		if ( ! empty( $main ) ) {
+			return true;
+		}
+
+		$sub = $wpdb->get_var( $wpdb->prepare( "SELECT post_id FROM {$wpdb->postmeta} WHERE meta_key = '_wp_attachment_metadata' AND post_id <> %d AND meta_value LIKE %s LIMIT 1", $attachment_id, '%' . $wpdb->esc_like( '"' . $file . '"' ) . '%' ) ); // phpcs:ignore
+		return ! empty( $sub );
 	}
 
 	/**
@@ -3241,6 +3418,14 @@ class SIRSC_Image_Regenerate_Select_Crop {
 		if ( empty( $number ) ) {
 			$name = substr( $filename, 0, -1 * strlen( $ext ) );
 		} else {
+			$suffix = '-' . $number;
+			if ( substr( $initial, -1 * strlen( $suffix ) ) !== $suffix ) {
+				// The `$number` is set, but the file name does not end with it, which means that a filter that ran before
+				// this one already removed the numeric suffix on purpose (e.g. the core sideload for the client-side media
+				// processing keeps the names of the sub-sizes generated in the browser). There is nothing to fix here.
+				return $filename;
+			}
+
 			$name = substr( $filename, 0, -1 * ( strlen( $ext ) + strlen( (string) $number ) + 1 ) );
 		}
 

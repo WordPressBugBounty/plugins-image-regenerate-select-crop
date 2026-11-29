@@ -101,6 +101,11 @@ function image_downsize_placeholder_only_missing( $f, $id, $s ) { // phpcs:ignor
 		return $f;
 	}
 
+	// An SVG that exists has no sub-sizes and is served as it is, whatever size is requested.
+	if ( substr_count( (string) \get_post_mime_type( $id ), 'svg' ) && file_exists( (string) \get_attached_file( $id ) ) ) {
+		return $f;
+	}
+
 	$all_sizes = \SIRSC::get_all_image_sizes();
 	if ( 'full' !== $s && is_scalar( $s ) && ! empty( $all_sizes[ $s ] ) ) {
 		try {

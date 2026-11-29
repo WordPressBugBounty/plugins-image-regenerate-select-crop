@@ -968,6 +968,8 @@ function make_images_if_not_exists( $id, $selected_size = 'all', $small_crop = '
 		notify_doing_sirsc();
 		debug( 'MAKE IMAGE ' . $id . '|' . $selected_size . '|' . $small_crop . '|' . $force_quality, true, true );
 		if ( 'all' === $selected_size ) {
+			// The list of sizes depends on the settings of the post type (and rules) of this attachment.
+			\SIRSC::load_settings_for_post_id( (int) $id );
 			$allowed_sizes = \SIRSC::get_all_image_sizes_plugin( '', true );
 			if ( ! empty( $allowed_sizes ) ) {
 				foreach ( $allowed_sizes as $size_name => $size_info ) {
@@ -2232,10 +2234,6 @@ function get_folders_list( $base ) { // phpcs:ignore
 		$info[ $key ]['path']   = $value['name'];
 		$info[ $key ]['name']   = basename( $value['name'] );
 		$info[ $key ]['parent'] = ltrim( str_replace( $root_base, '', $value['parent'] ), '/' );
-	}
-
-	if ( ! empty( $info[0] ) ) {
-		$info[0]['totals']['files_count'] = $info[0]['totals']['files_count'] - $info[0]['totals']['folders_count'];
 	}
 
 	return $info;

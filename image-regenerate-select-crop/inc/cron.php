@@ -84,14 +84,17 @@ function is_scheduled( $hook ): int {
  */
 function trigger_task_schedule( $hook, $name = '', $args = [] ) { // phpcs:ignore
 	$tasks = \get_option( 'sirsc_jobs_list', [] );
-	if ( empty( $tasks[ $hook ] ) ) {
+	if ( empty( $tasks[ $hook ] ) || ! is_scheduled( $hook ) ) {
+		// Also when the job is listed but its event is gone (e.g. cleared from outside), otherwise the dialog would say it is scheduled and nothing would run.
 		$tasks[ $hook ] = [
 			'name'  => $name,
 			'args'  => $args,
 			'start' => time(),
 		];
 		\update_option( 'sirsc_jobs_list', $tasks );
-		\wp_schedule_event( time(), 'every_minute', $hook );
+		if ( ! is_scheduled( $hook ) ) {
+			\wp_schedule_event( time(), 'every_minute', $hook );
+		}
 
 		\SIRSC\Debug\bulk_log_write( 'CRON TASK <b>' . $hook . '</b> ' . $name . ' (' . \wp_json_encode( $args ) . ' ) <div>' . \__( 'The cron task has been scheduled.', 'sirsc' ) . '</div>' );
 	}

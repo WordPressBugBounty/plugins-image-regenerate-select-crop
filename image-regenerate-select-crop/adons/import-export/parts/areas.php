@@ -24,7 +24,7 @@ defined( 'ABSPATH' ) || exit;
 				<?php \SIRSC\admin\the_info_icon( 'info_export_import' ); ?>
 			</div>
 			<p class="small-gap"><?php esc_html_e( 'Copy the JSON string with the current settings.', 'sirsc' ); ?></p>
-			<textarea rows="16" class="code"><?php echo esc_html( $export ); ?></textarea>
+			<textarea rows="16" class="code" readonly="readonly"><?php echo esc_html( $export ); ?></textarea>
 		</div>
 
 		<div class="as-box bg-secondary">

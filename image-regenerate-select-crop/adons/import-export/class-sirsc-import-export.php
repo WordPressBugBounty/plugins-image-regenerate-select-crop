@@ -97,7 +97,31 @@ class SIRSC_Adons_Import_Export {
 			$export[ $key ] = get_option( $key, '' );
 		}
 
-		return serialize( $export ); // phpcs:ignore
+		$json = wp_json_encode( $export, JSON_PRETTY_PRINT );
+		return false === $json ? '' : $json;
+	}
+
+	/**
+	 * Parse the imported string into the options array: a JSON string (the format of the export), or a serialized
+	 * string (the format exported by the older versions of the plugin).
+	 *
+	 * @param  string $set The imported string.
+	 * @return array|false
+	 */
+	public static function parse_import_string( $set ) {
+		$set = trim( (string) $set );
+		if ( '' === $set ) {
+			return false;
+		}
+
+		if ( is_serialized( $set ) ) {
+			// Legacy export. Never instantiate objects from the imported string.
+			$array = unserialize( $set, [ 'allowed_classes' => false ] ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_unserialize
+			return is_array( $array ) ? $array : false;
+		}
+
+		$array = json_decode( $set, true );
+		return ( JSON_ERROR_NONE === json_last_error() && is_array( $array ) ) ? $array : false;
 	}
 
 	/**
@@ -126,35 +150,46 @@ class SIRSC_Adons_Import_Export {
 	public static function maybe_import_settings() {
 		$nonce = filter_input( INPUT_POST, '_sirsc_adon_export_settings_nonce', FILTER_DEFAULT );
 		if ( ! empty( $nonce ) && wp_verify_nonce( $nonce, '_sirsc_adon_export_settings_action' ) ) {
-			$error = 0;
+			$error   = 0;
+			$invalid = false;
+			$empty   = false;
 			if ( current_user_can( 'manage_options' ) ) {
 				// Maybe update settings.
 				$set = filter_input( INPUT_POST, 'sirsc-import-settings', FILTER_DEFAULT );
 				if ( ! empty( $set ) ) {
-					// Never instantiate objects from the imported string, and only touch the options that the export contains.
-					$array = is_serialized( $set ) ? unserialize( $set, [ 'allowed_classes' => false ] ) : false; // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_unserialize
+					// Only touch the options that the export contains, and never keep an object.
+					$array = self::parse_import_string( $set );
 					self::get_options();
 					if ( is_array( $array ) && ! empty( $array ) ) {
+						$applied = 0;
 						foreach ( $array as $key => $value ) {
 							if ( ! in_array( $key, self::$options, true ) || self::contains_object( $value ) ) {
 								// Not one of the plugin options, or the value holds an object.
 								continue;
 							}
+							++$applied;
 							if ( empty( $value ) ) {
 								delete_option( $key );
 							} else {
 								update_option( $key, $value );
 							}
 						}
-						add_action( 'admin_notices', function () {
-							printf(
-								'<div class="%1$s"><p>%2$s</p></div>',
-								esc_attr( 'notice notice-success is-dismissible' ),
-								esc_html( __( 'The plugin settings have been imported successfully.', 'sirsc' ) )
-							);
-						} );
+						if ( empty( $applied ) ) {
+							// Valid JSON, but none of the plugin settings is in it.
+							++$error;
+							$empty = true;
+						} else {
+							add_action( 'admin_notices', function () {
+								printf(
+									'<div class="%1$s"><p>%2$s</p></div>',
+									esc_attr( 'notice notice-success is-dismissible' ),
+									esc_html( __( 'The plugin settings have been imported successfully.', 'sirsc' ) )
+								);
+							} );
+						}
 					} else {
 						++$error;
+						$invalid = true;
 					}
 				} else {
 					++$error;
@@ -164,11 +199,17 @@ class SIRSC_Adons_Import_Export {
 			}
 
 			if ( ! empty( $error ) ) {
-				add_action( 'admin_notices', function () {
+				$message = __( 'The plugin settings were not imported, something went wrong.', 'sirsc' );
+				if ( $invalid ) {
+					$message = __( 'The plugin settings were not imported, the string is not a valid JSON.', 'sirsc' );
+				} elseif ( $empty ) {
+					$message = __( 'The plugin settings were not imported, the string does not contain any of the plugin settings.', 'sirsc' );
+				}
+				add_action( 'admin_notices', function () use ( $message ) {
 					printf(
 						'<div class="%1$s"><p>%2$s</p></div>',
 						esc_attr( 'notice notice-error is-dismissible' ),
-						esc_html( __( 'The plugin settings were not imported, something went wrong.', 'sirsc' ) )
+						esc_html( $message )
 					);
 				} );
 			}
@@ -234,7 +275,6 @@ class SIRSC_Adons_Import_Export {
 	 */
 	public static function adon_page() {
 		$export  = self::prepare_export_string();
-		$import  = maybe_unserialize( $export );
 		$snippet = self::maybe_register_custom_image_sizes_snippet();
 
 		SIRSC_Adons::check_adon_valid( self::ADON_SLUG );

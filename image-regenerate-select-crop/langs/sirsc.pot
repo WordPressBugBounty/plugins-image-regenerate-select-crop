@@ -354,6 +354,14 @@ msgstr ""
 msgid "The plugin settings were not imported, something went wrong."
 msgstr ""
 
+#: adons/import-export/class-sirsc-import-export.php
+msgid "The plugin settings were not imported, the string is not a valid JSON."
+msgstr ""
+
+#: adons/import-export/class-sirsc-import-export.php
+msgid "The plugin settings were not imported, the string does not contain any of the plugin settings."
+msgstr ""
+
 #: adons/import-export/class-sirsc-import-export.php:224
 #: adons/import-export/class-sirsc-import-export.php:225
 #: inc/adons.php:149

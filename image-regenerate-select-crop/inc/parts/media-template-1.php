@@ -34,7 +34,7 @@ defined( 'ABSPATH' ) || exit;
 			<# } #>
 		</div>
 		<# if ( data.buttons.close ) { #>
-			<button type="button" class="button-link attachment-close media-modal-icon"><span class="screen-reader-text">
+			<button type="button" class="button-link attachment-close"><span class="media-modal-icon" aria-hidden="true"></span><span class="screen-reader-text">
 				<?php
 				/* translators: Hidden accessibility text. */
 				_e( 'Remove' );

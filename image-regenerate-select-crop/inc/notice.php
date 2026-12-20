@@ -140,8 +140,10 @@ function assess_collected_errors() { // phpcs:ignore
  * @param bool $ajax Is AJAX call.
  */
 function admin_notices_cleanup( $ajax = true ) {
-	// Delete transient, only display this notice once.
-	\delete_transient( SIRSC_NOTICE );
+	if ( \current_user_can( 'manage_options' ) ) {
+		// Delete transient, only display this notice once.
+		\delete_transient( SIRSC_NOTICE );
+	}
 
 	if ( true === $ajax ) {
 		// No need to continue.

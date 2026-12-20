@@ -47,7 +47,8 @@ class SIRSC_Adons extends SIRSC_Image_Regenerate_Select_Crop {
 		if ( is_admin() ) {
 			add_action( 'init', [ $called, 'detect_menu_items' ] );
 			add_action( 'init', [ $called, 'detect_adons' ] );
-			add_action( 'init', [ $called, 'maybe_deal_with_adons' ] );
+			add_action( 'admin_init', [ $called, 'maybe_deal_with_adons' ] );
+			add_action( 'admin_notices', [ $called, 'maybe_show_license_notices' ] );
 			add_action( 'admin_menu', [ $called, 'admin_menu' ], 30 );
 		}
 
@@ -205,10 +206,10 @@ class SIRSC_Adons extends SIRSC_Image_Regenerate_Select_Crop {
 	 * Detect adons.
 	 */
 	public static function detect_adons() {
-		$options     = get_option( 'sirsc_adons_list', [] );
-		$default     = self::predict_adons();
-		self::$adons = wp_parse_args( $options, $default );
+		$options = get_option( 'sirsc_adons_list', [] );
+		$default = self::predict_adons();
 
+		self::$adons = wp_parse_args( $options, $default );
 		foreach ( self::$adons as $key => $value ) {
 			if ( empty( $default[ $key ]['name'] ) ) {
 				unset( self::$adons[ $key ] );
@@ -220,7 +221,13 @@ class SIRSC_Adons extends SIRSC_Image_Regenerate_Select_Crop {
 			self::$adons[ $key ]['description'] = $default[ $key ]['description'];
 			self::$adons[ $key ]['price']       = $default[ $key ]['price'];
 			self::$adons[ $key ]['buy_url']     = $default[ $key ]['buy_url'];
-			if ( file_exists( SIRSC_ADONS_DIR . $key . '/class-sirsc-' . $key . '.php' ) ) {
+			if ( ! empty( $default[ $key ]['free'] ) ) {
+				// The free adons do not need a license.
+				self::$adons[ $key ]['available'] = true;
+			}
+
+			$adon_file = SIRSC_ADONS_DIR . $key . '/class-sirsc-' . $key . '.php';
+			if ( file_exists( $adon_file ) ) {
 				if ( ! empty( self::$adons[ $key ]['available'] ) && ! empty( self::$adons[ $key ]['active'] ) ) {
 					self::sirsc_add_menu_items( [
 						'slug'  => 'sirsc-adon-' . $key,
@@ -228,7 +235,8 @@ class SIRSC_Adons extends SIRSC_Image_Regenerate_Select_Crop {
 						'url'   => admin_url( 'admin.php?page=sirsc-adon-' . $key ),
 						'icon'  => ! empty( $default[ $key ]['icon'] ) ? $default[ $key ]['icon'] : $value['icon'],
 					] );
-					include_once SIRSC_ADONS_DIR . $key . '/class-sirsc-' . $key . '.php';
+
+					include_once $adon_file;
 				}
 			}
 		}
@@ -303,32 +311,45 @@ class SIRSC_Adons extends SIRSC_Image_Regenerate_Select_Crop {
 			$error = 0;
 			if ( current_user_can( 'manage_options' ) ) {
 				// Maybe update settings.
-				$slug = filter_input( INPUT_POST, 'sirsc-adon-slug', FILTER_DEFAULT );
-				if ( ! empty( $slug ) ) {
-					$attr         = self::adon_check( $slug );
-					$activate_key = filter_input( INPUT_POST, 'sirsc-save-adon-activate-license-key', FILTER_DEFAULT );
-					$license_key  = filter_input( INPUT_POST, 'license-key', FILTER_DEFAULT );
-					$deactivate   = filter_input( INPUT_POST, 'sirsc-save-adon-deactivate', FILTER_DEFAULT );
-					$activate     = filter_input( INPUT_POST, 'sirsc-save-adon-activate', FILTER_DEFAULT );
-					if ( ! empty( $activate_key ) && ! empty( $license_key ) ) {
-						$sku = self::get_adon_details( $slug, 'sku' );
-						SIRSC_Adons_API::activate_license_key( $slug, $sku, $license_key );
-					} elseif ( ! empty( $deactivate ) && 'deactivate' === $attr['action'] ) {
-						SIRSC_Adons_API::update_adon_property( $slug, 'active', false );
-					} elseif ( ! empty( $activate ) && 'activate' === $attr['action'] ) {
-						$opt = self::$adons;
-						delete_transient( 'sirsc-adon-check-' . $slug );
-						self::check_adon_valid( $slug );
-						$ava = self::get_adon_details( $slug, 'available' );
-						if ( ! empty( $ava ) ) {
-							SIRSC_Adons_API::update_adon_property( $slug, 'active', true );
-						}
-					}
-					self::detect_adons();
-					wp_safe_redirect( admin_url( 'admin.php?page=image-regenerate-select-crop-extensions' ) . '#sirsc_adon_box_' . $slug . '_frm' );
+				$slug = sanitize_key( (string) filter_input( INPUT_POST, 'sirsc-adon-slug', FILTER_DEFAULT ) );
+				if ( empty( $slug ) ) {
+					wp_safe_redirect( admin_url( 'admin.php?page=image-regenerate-select-crop-extensions' ) );
 					exit;
 				}
-				wp_safe_redirect( admin_url( 'admin.php?page=image-regenerate-select-crop-extensions' ) );
+
+				if ( empty( self::$adons[ $slug ] ) ) {
+					wp_safe_redirect( admin_url( 'admin.php?page=image-regenerate-select-crop-extensions' ) );
+					exit;
+				}
+
+				$attr = self::adon_check( $slug );
+
+				$activate_key = filter_input( INPUT_POST, 'sirsc-save-adon-activate-license-key', FILTER_DEFAULT );
+				$license_key  = sanitize_text_field( (string) filter_input( INPUT_POST, 'license-key', FILTER_DEFAULT ) );
+				$deactivate   = filter_input( INPUT_POST, 'sirsc-save-adon-deactivate', FILTER_DEFAULT );
+				$reset_key    = filter_input( INPUT_POST, 'sirsc-save-adon-reset', FILTER_DEFAULT );
+				$activate     = filter_input( INPUT_POST, 'sirsc-save-adon-activate', FILTER_DEFAULT );
+
+				$sku = self::get_adon_details( $slug, 'sku' );
+				$key = self::get_adon_details( $slug, 'license_key' );
+				$id  = self::get_adon_details( $slug, 'activation_id' );
+
+				if ( ! empty( $activate_key ) && ! empty( $license_key ) && ! self::is_adon_free( $slug ) ) {
+					SIRSC_Adons_API::activate_license_key( $slug, $sku, $license_key );
+				} elseif ( ! empty( $deactivate ) && 'deactivate' === $attr['action'] ) {
+					SIRSC_Adons_API::update_adon_property( $slug, 'active', false );
+				} elseif ( ! empty( $reset_key ) ) {
+					SIRSC_Adons_API::deactivate_license_key( $slug, $sku, $key, $id );
+					SIRSC_Adons_API::reset_license_data( $slug );
+					delete_transient( 'sirsc-adon-check-' . $slug );
+				} elseif ( ! empty( $activate ) && 'activate' === $attr['action'] ) {
+					delete_transient( 'sirsc-adon-check-' . $slug );
+					SIRSC_Adons_API::update_adon_property( $slug, 'active', true );
+				}
+
+				self::detect_adons();
+
+				wp_safe_redirect( admin_url( 'admin.php?page=image-regenerate-select-crop-extensions' ) . '#sirsc_adon_box_' . $slug . '_frm' );
 				exit;
 			}
 		}
@@ -359,19 +380,78 @@ class SIRSC_Adons extends SIRSC_Image_Regenerate_Select_Crop {
 			$class .= ( ! empty( $item['active'] ) ) ? ' active' : '';
 			$class .= ( empty( $item['free'] ) ) ? ' purchase' : '';
 
-			$attr['class'] = $class;
-			if ( ! empty( $item['active'] ) ) {
-				$attr['action'] = 'deactivate';
-			} elseif ( ! empty( $item['available'] ) ) {
-				$attr['action'] = 'activate';
-			} elseif ( ! empty( $item['free'] ) ) {
-				$attr['action'] = 'download';
-			} else {
-				$attr['action'] = 'purchase';
-			}
+			$attr['class']  = $class;
+			$attr['action'] = ! empty( $item['active'] ) ? 'deactivate' : 'activate';
 		}
 
 		return $attr;
+	}
+
+	/**
+	 * Check if the adon is free.
+	 *
+	 * @param  string $slug Adon slug.
+	 * @return boolean
+	 */
+	public static function is_adon_free( $slug ) { // phpcs:ignore
+		return ! empty( self::$adons[ $slug ]['free'] );
+	}
+
+	/**
+	 * Check if the adon has a valid license key (always true for the free adons).
+	 *
+	 * @param  string $slug Adon slug.
+	 * @return boolean
+	 */
+	public static function adon_has_valid_license( $slug ) { // phpcs:ignore
+		if ( empty( self::$adons[ $slug ] ) ) {
+			return false;
+		}
+		if ( self::is_adon_free( $slug ) ) {
+			return true;
+		}
+
+		$item = self::$adons[ $slug ];
+		return ! empty( $item['license_key'] )
+			&& ! empty( $item['activation_id'] )
+			&& ! empty( $item['available'] )
+			&& ! empty( $item['activation_response']->status )
+			&& 'active' === $item['activation_response']->status;
+	}
+
+	/**
+	 * Show the license key errors, only for the activated adons.
+	 */
+	public static function maybe_show_license_notices() {
+		if ( ! current_user_can( 'manage_options' ) || empty( self::$adons ) ) {
+			return;
+		}
+
+		foreach ( self::$adons as $slug => $item ) {
+			if ( empty( $item['active'] ) || self::is_adon_free( $slug ) ) {
+				continue;
+			}
+
+			// Refresh the license status (cached for one hour).
+			self::check_adon_valid( $slug );
+
+			$error = self::get_adon_details( $slug, 'key_error' );
+			if ( empty( $error ) ) {
+				continue;
+			}
+
+			printf(
+				'<div class="notice notice-error"><p>%1$s <a href="%2$s">%3$s</a></p></div>',
+				esc_html( sprintf(
+					// Translators: %1$s - adon name, %2$s - error message.
+					__( 'Image Regenerate & Select Crop - %1$s extension license: %2$s', 'sirsc' ),
+					$item['name'],
+					$error
+				) ),
+				esc_url( admin_url( 'admin.php?page=image-regenerate-select-crop-extensions' ) ),
+				esc_html__( 'Manage extensions', 'sirsc' )
+			);
+		}
 	}
 
 	/**
@@ -405,97 +485,90 @@ class SIRSC_Adons extends SIRSC_Image_Regenerate_Select_Crop {
 	 * @param string $slug Adon slug.
 	 */
 	public static function maybe_adon_button_activate_deactivate( $slug ) { // phpcs:ignore
-		if ( ! empty( self::$adons[ $slug ] ) && self::adon_files_exist( $slug ) ) {
-			$item = self::$adons[ $slug ];
-			if ( ! empty( $item['available'] ) ) {
-				?>
-				<div class="sirsc-save-adon-elements">
-					<?php
-					if ( empty( $item['active'] ) ) {
-						?>
-						<button type="submit" class="sirsc-save-adon-activate button has-icon button-secondary sirsc-button-icon" name="sirsc-save-adon-activate" value="activate" onclick="sirscToggleAdon( '<?php echo esc_attr( $slug ); ?>' );">
-							<span class="dashicons dashicons-marker"></span>
-							<span><?php esc_html_e( 'Disabled', 'sirsc' ); ?></span>
-						</button>
-						<?php
-					} else {
-						?>
-						<button type="submit" class="sirsc-save-adon-deactivate button has-icon button-primary sirsc-button-icon" name="sirsc-save-adon-deactivate" value="deactivate" onclick="sirscToggleAdon( '<?php echo esc_attr( $slug ); ?>' );">
-							<span class="dashicons dashicons-yes-alt"></span>
-							<span><?php esc_html_e( 'Enabled', 'sirsc' ); ?></span>
-						</button>
-						<?php
-					}
-					?>
-				</div>
-				<?php
-			}
+		if ( empty( self::$adons[ $slug ] ) || ! self::adon_files_exist( $slug ) ) {
+			return;
 		}
+
+		$item = self::$adons[ $slug ];
+		?>
+		<div class="sirsc-save-adon-elements">
+			<?php if ( empty( $item['active'] ) ) : ?>
+				<button type="submit" class="sirsc-save-adon-activate button has-icon button-secondary sirsc-button-icon" name="sirsc-save-adon-activate" value="activate" onclick="sirscToggleAdon( '<?php echo esc_attr( $slug ); ?>' );">
+					<span class="dashicons dashicons-marker"></span>
+					<span><?php esc_html_e( 'Disabled', 'sirsc' ); ?></span>
+				</button>
+			<?php else : ?>
+				<button type="submit" class="sirsc-save-adon-deactivate button has-icon button-primary sirsc-button-icon" name="sirsc-save-adon-deactivate" value="deactivate" onclick="sirscToggleAdon( '<?php echo esc_attr( $slug ); ?>' );">
+					<span class="dashicons dashicons-yes-alt"></span>
+					<span><?php esc_html_e( 'Enabled', 'sirsc' ); ?></span>
+				</button>
+			<?php endif; ?>
+		</div>
+		<?php
 	}
 
 	/**
-	 * Adon activate/deactivate button.
+	 * Get the license key message markup (the inline class prevents WordPress from moving it to the top of the page).
+	 *
+	 * @param  string $slug Adon slug.
+	 * @return string
+	 */
+	public static function get_key_message( $slug ) { // phpcs:ignore
+		$message = (string) self::get_adon_details( $slug, 'key_message' );
+		return str_replace( 'sirsc-message error', 'sirsc-message error inline', $message );
+	}
+
+	/**
+	 * Adon license key section (input or license info and reset button).
 	 *
 	 * @param string $slug Adon slug.
 	 */
-	public static function maybe_adon_button_buy( $slug ) { // phpcs:ignore
-		if ( ! empty( self::$adons[ $slug ] ) ) {
-			$item = self::$adons[ $slug ];
+	public static function maybe_adon_button_license_key( $slug ) { // phpcs:ignore
+		if ( empty( self::$adons[ $slug ] ) ) {
+			return;
+		}
+
+		$item = self::$adons[ $slug ];
+		if ( self::adon_has_valid_license( $slug ) ) {
+			// The message is built internally from the API response.
+			echo wp_kses_post( str_replace( '">', '"><b class="key">' . esc_html( $item['license_key'] ) . '</b><br>', self::get_key_message( $slug ) ) );
+		} else {
 			?>
-			<a href="<?php echo esc_url( $item['buy_url'] ); ?>" target="_blank" class="button has-icon auto button-primary sirsc-save-adon-purchase"><span class="dashicons dashicons-cart"></span> <?php esc_html_e( 'Purchase', 'sirsc' ); ?></a>
+			<div class="as-row no-margin sirsc-message info sirsc-save-adon-activate-license">
+				<input type="text" name="license-key" class="button wide" autocomplete="off" value="<?php echo esc_attr( $item['license_key'] ?? '' ); ?>" placeholder="<?php esc_attr_e( 'License Key', 'sirsc' ); ?>">
+				<?php submit_button( __( 'Validate', 'sirsc' ), 'primary auto last', 'sirsc-save-adon-activate-license-key', false, self::button_processing( $slug ) ); ?>
+			</div>
+			<?php echo wp_kses_post( self::get_key_message( $slug ) ); ?>
 			<?php
 		}
 	}
 
 	/**
-	 * Adon activate/deactivate button.
+	 * Adon reset license button (only for the active adons with a valid license).
 	 *
-	 * @param string $slug Adon slug.
+	 * @param string $slug The slug.
+	 * @param array  $item The item.
 	 */
-	public static function maybe_adon_button_license_key( $slug ) { // phpcs:ignore
-		if ( ! empty( self::$adons[ $slug ] ) ) {
-			$item    = self::$adons[ $slug ];
-			$message = ( ! empty( $item['key_message'] ) ) ? $item['key_message'] : '';
-			if ( ! empty( $item['activation_response']->status ) && 'active' === $item['activation_response']->status ) {
-				echo wp_kses_post( str_replace( '">', '"><b class="key">' . esc_attr( $item['license_key'] ) . '</b><br>', $message ) );
-			} else {
-				?>
-				<div class="as-row no-margin sirsc-message info sirsc-save-adon-activate-license">
-					<input type="text" name="license-key" class="button wide" autocomplete="off" value="<?php echo esc_attr( $item['license_key'] ); ?>" placeholder="<?php esc_attr_e( 'License Key', 'sirsc' ); ?>">
-					<?php submit_button( __( 'Activate', 'sirsc' ), 'primary auto last', 'sirsc-save-adon-activate-license-key', false, self::button_processing( $slug ) ); ?></td>
-				</div>
-				<?php echo wp_kses_post( $message ); ?>
-				<?php
-			}
+	public static function adon_reset_button( $slug, $item ) { // phpcs:ignore
+		if ( empty( $item['free'] ) && ! empty( $item['active'] ) && self::adon_has_valid_license( $slug ) ) {
+			?>
+			<button type="submit" class="sirsc-save-adon-reset button has-icon tiny" name="sirsc-save-adon-reset" value="reset" onclick="sirscToggleAdon( '<?php echo esc_attr( $slug ); ?>' );" title="<?php esc_attr_e( 'Reset license key', 'sirsc' ); ?>"><span class="dashicons dashicons-no"></span></button>
+			<?php
 		}
 	}
 
 	/**
-	 * Adon details and purchase buttons.
+	 * Adon details button (only for the adons that are not free).
 	 *
 	 * @param string $slug The slug.
 	 * @param array  $item The item.
 	 * @param array  $attr The attributes.
 	 */
 	public static function adon_details_button( $slug, $item, $attr ) { // phpcs:ignore
-		if ( empty( $item['price'] ) && ! empty( $item['free'] ) ) {
-			if ( ! empty( $item['buy_url'] ) ) {
-				?>
-				<a href="<?php echo esc_url( $item['buy_url'] ); ?>" target="_blank" class="button auto last button-secondary sirsc-save-adon-details"><?php esc_html_e( 'Details', 'sirsc' ); ?></a>
-				<?php
-			}
-		} else {
-			self::check_adon_valid( $slug );
-			$id = self::get_adon_details( $slug, 'activation_id' );
-			if ( empty( $id ) ) {
-				self::maybe_adon_button_buy( $slug );
-			}
-
-			if ( ! empty( $item['buy_url'] ) ) {
-				?>
-				<a href="<?php echo esc_url( $item['buy_url'] ); ?>" target="_blank" class="button auto last  button-secondary sirsc-save-adon-details"><?php esc_html_e( 'Details', 'sirsc' ); ?></a>
-				<?php
-			}
+		if ( empty( $item['free'] ) && ! empty( $item['buy_url'] ) ) {
+			?>
+			<a href="<?php echo esc_url( $item['buy_url'] ); ?>" target="_blank" class="button auto last button-secondary sirsc-save-adon-details"><?php esc_html_e( 'Details', 'sirsc' ); ?></a>
+			<?php
 		}
 	}
 
@@ -525,40 +598,28 @@ class SIRSC_Adons extends SIRSC_Image_Regenerate_Select_Crop {
 	}
 
 	/**
-	 * Adon action button.
+	 * Adon on/off button.
 	 *
 	 * @param string $slug The slug.
 	 * @param array  $item The item.
 	 * @param array  $attr The attributes.
 	 */
 	public static function adon_on_off_button( $slug, $item, $attr ) { // phpcs:ignore
-		if ( empty( $item['price'] ) && ! empty( $item['free'] ) ) {
-			self::maybe_adon_button_activate_deactivate( $slug );
-		} else {
-			self::check_adon_valid( $slug );
-			$id = self::get_adon_details( $slug, 'activation_id' );
-			if ( ! empty( $id ) ) {
-				self::maybe_adon_button_activate_deactivate( $slug );
-			}
-		}
+		self::maybe_adon_button_activate_deactivate( $slug );
 	}
 
 	/**
-	 * Adon action button.
+	 * Adon license section, displayed only for the activated adons that are not free.
 	 *
 	 * @param string $slug The slug.
 	 * @param array  $item The item.
 	 * @param array  $attr The attributes.
 	 */
 	public static function adon_action_button( $slug, $item, $attr ) { // phpcs:ignore
-		if ( ! ( empty( $item['price'] ) && ! empty( $item['free'] ) ) ) {
+		if ( empty( $item['free'] ) && ! empty( $item['active'] ) ) {
 			self::check_adon_valid( $slug );
-			$id = self::get_adon_details( $slug, 'activation_id' );
-			if ( ! empty( $id ) ) {
-				self::maybe_adon_button_license_key( $slug );
-			} else {
-				self::maybe_adon_button_license_key( $slug );
-			}
+			// Reload, the validation might have changed the details.
+			self::maybe_adon_button_license_key( $slug );
 		}
 	}
 
@@ -585,8 +646,9 @@ class SIRSC_Adons extends SIRSC_Image_Regenerate_Select_Crop {
 			</div>
 
 			<b class="label-row as-title"><?php echo esc_html( $item['name'] ); ?></b>
-			<div class="as-row small-gap">
+			<div class="as-row small-gap nowrap space-between">
 				<?php self::adon_on_off_button( $slug, $item, $attr ); ?>
+				<?php self::adon_reset_button( $slug, $item ); ?>
 				<?php self::adon_details_button( $slug, $item, $attr ); ?>
 			</div>
 			<?php self::adon_action_button( $slug, $item, $attr ); ?>
@@ -614,10 +676,12 @@ class SIRSC_Adons extends SIRSC_Image_Regenerate_Select_Crop {
 			<?php \SIRSC\Admin\maybe_all_features_tab(); ?>
 
 			<div class="sirsc-tabbed-menu-content">
-				<p><?php esc_html_e( 'See the available extensions compatible with the installed plugin version.', 'sirsc' ); ?> <?php esc_html_e( 'You can activate and deactivate these at any time.', 'sirsc' ); ?></p>
+				<p>
+					<?php esc_html_e( 'See the available extensions compatible with the installed plugin version.', 'sirsc' ); ?> <?php esc_html_e( 'You can activate and deactivate these at any time.', 'sirsc' ); ?>
+				</p>
 
 				<?php if ( ! empty( self::$adons ) ) : ?>
-					<div class="as-row columns-4">
+					<div class="fluid-grid columns-4">
 						<?php foreach ( self::$adons as $slug => $item ) : ?>
 							<?php $class = ( ! empty( $item['active'] ) ) ? ' bg-secondary' : ' bg-dark'; ?>
 							<div class="as-box<?php echo esc_attr( $class ); ?>">

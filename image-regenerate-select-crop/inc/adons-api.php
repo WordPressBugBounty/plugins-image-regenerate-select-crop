@@ -105,16 +105,20 @@ class SIRSC_Adons_API {
 		$error = '';
 		if ( ! empty( $errors ) ) {
 			$error  = 'ERROR: ';
-			$error .= ( ! empty( $errors->license_key ) ) ? implode( ' ', $errors->license_key ) : '';
-			$error .= ( ! empty( $error ) ) ? ' ' : '';
-			$error .= ( ! empty( $errors->activation_id ) ) ? implode( ' ', $errors->activation_id ) : '';
+			$error .= ! empty( $errors->license_key ) ? implode( ' ', $errors->license_key ) : '';
+			$error .= ! empty( $error ) ? ' ' : '';
+			$error .= ! empty( $errors->activation_id ) ? implode( ' ', $errors->activation_id ) : '';
 			$error  = '<div class="sirsc-message error">' . trim( $error ) . '</div>';
 		}
-		self::update_adon_property( $slug, 'key_message', trim( $error ) );
-		self::update_adon_property( $slug, 'activation_id', '' );
-		self::update_adon_property( $slug, 'activation_response', '' );
-		self::update_adon_property( $slug, 'available', false );
-		self::update_adon_property( $slug, 'active', false );
+
+		// The adon stays activated (the user choice), but it is not available without a valid license.
+		self::update_adon_properties( $slug, [
+			'key_message'         => trim( $error ),
+			'key_error'           => trim( wp_strip_all_tags( $error ) ),
+			'activation_id'       => '',
+			'activation_response' => '',
+			'available'           => false,
+		] );
 		delete_transient( 'sirsc-adon-check-' . $slug );
 	}
 
@@ -127,6 +131,7 @@ class SIRSC_Adons_API {
 	 */
 	public static function activate_license_key( $slug, $sku, $key ) { // phpcs:ignore
 		self::update_adon_property( $slug, 'license_key', $key );
+		self::update_adon_property( $slug, 'key_error', '' );
 		$rez = self::do_api_call( 'activate', [
 			'sku'         => $sku,
 			'license_key' => $key,
@@ -138,6 +143,7 @@ class SIRSC_Adons_API {
 				if ( ! empty( $rez->data->status ) && 'active' === $rez->data->status ) {
 					self::update_adon_property( $slug, 'available', true );
 					self::update_adon_property( $slug, 'key_message', '<div class="sirsc-message success">' . $rez->message . '</div>' );
+					self::update_adon_property( $slug, 'key_error', '' );
 				} else {
 					self::update_adon_property( $slug, 'key_message', '<div class="sirsc-message warning">' . $rez->message . '</div>' );
 				}
@@ -170,6 +176,7 @@ class SIRSC_Adons_API {
 				if ( ! empty( $rez->data->status ) && 'active' === $rez->data->status ) {
 					self::update_adon_property( $slug, 'available', true );
 					self::update_adon_property( $slug, 'key_message', '<div class="sirsc-message success">' . $rez->message . '</div>' );
+					self::update_adon_property( $slug, 'key_error', '' );
 					return;
 				}
 			}
@@ -203,12 +210,38 @@ class SIRSC_Adons_API {
 	 * @param string $value The extension property value.
 	 */
 	public static function update_adon_property( $slug, $prop, $value ) { // phpcs:ignore
+		self::update_adon_properties( $slug, [ $prop => $value ] );
+	}
+
+	/**
+	 * Update multiple adon properties at once.
+	 *
+	 * @param string $slug  The extension slug.
+	 * @param array  $props The extension properties and values.
+	 */
+	public static function update_adon_properties( $slug, $props ) { // phpcs:ignore
 		$all = SIRSC_Adons::$adons;
 		if ( ! empty( $all[ $slug ] ) ) {
-			$all[ $slug ][ $prop ] = $value;
+			$all[ $slug ] = array_merge( $all[ $slug ], $props );
+			update_option( 'sirsc_adons_list', $all );
+			SIRSC_Adons::detect_adons();
 		}
-		update_option( 'sirsc_adons_list', $all );
-		SIRSC_Adons::detect_adons();
+	}
+
+	/**
+	 * Reset the license data of an adon (the activated status is preserved).
+	 *
+	 * @param string $slug The extension slug.
+	 */
+	public static function reset_license_data( $slug ) { // phpcs:ignore
+		self::update_adon_properties( $slug, [
+			'license_key'         => '',
+			'key_message'         => '',
+			'key_error'           => '',
+			'activation_id'       => '',
+			'activation_response' => '',
+			'available'           => false,
+		] );
 	}
 }
 

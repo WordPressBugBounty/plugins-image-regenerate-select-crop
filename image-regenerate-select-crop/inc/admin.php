@@ -45,9 +45,11 @@ function add_media_overrides() { // phpcs:ignore
 function media_modal_custom_style() {
 	?>
 	<style>
-	li.attachment::after {
+	li.attachment::after,
+	.wp-core-ui .attachment:not(:has(.filename))::after {
 		display: -webkit-box;
-		line-height: 1.6;
+		line-height: 1.4;
+		max-height: 2.65rem !important;
 		overflow: hidden;
 		-webkit-line-clamp: 2;
 		-webkit-box-orient: vertical;
@@ -69,6 +71,9 @@ function media_modal_custom_style() {
 		padding: 0.5rem 0.25rem;
 		position: relative;
 		width: 100%;
+	}
+	.wp-core-ui .attachment:not(:has(.filename)):has(.describe)::after {
+		display: none;
 	}
 	</style>
 	<?php

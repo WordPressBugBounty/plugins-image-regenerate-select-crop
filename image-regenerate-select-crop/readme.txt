@@ -4,7 +4,7 @@ Donate link: https://www.paypal.com/cgi-bin/webscr?cmd=_s-xclick&hosted_button_i
 Tags: image optimization, crop, regenerate, cleanup, bulk regenerate
 Requires at least: 5.3
 Tested up to: 7.2
-Stable tag: 9.0.1
+Stable tag: 9.0.2
 Requires PHP: 7.3.5
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -67,11 +67,9 @@ https://youtu.be/3hRSXMx3dcU
 
 
 == Changelog ==
-= 9.0.1 =
-* Tested up to 7.2
-* PHP 8.5 compatibility updates
-* Import/Export: the export is output consistently as a JSON string
-* Import/Export: the import accepts JSON and the older serialized strings
+= 9.0.2 =
+* Assets updates
+* Temporary fix for core issue https://core.trac.wordpress.org/ticket/66076 (image caption can't be edited in the media modals because of this core issue)
 
 See the [changelog](https://plugins.svn.wordpress.org/image-regenerate-select-crop/trunk/changelog.txt) for detailed information on changes made in the earlier versions.
 

@@ -1,5 +1,9 @@
 == Changelog ==
 
+= 9.0.2 =
+* Assets updates
+* Temporary fix for core issue https://core.trac.wordpress.org/ticket/66076 (image caption can't be edited in the media modals because of this core issue)
+
 = 9.0.1 =
 * Tested up to 7.2
 * PHP 8.5 compatibility updates

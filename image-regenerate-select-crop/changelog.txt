@@ -1,5 +1,10 @@
 == Changelog ==
 
+= 9.0.3 =
+* Advanced rules: the size forced as the original is shown as checked and locked in the rule sizes (it is always generated)
+* Fix: the sizes that a rule sets for the featured images are generated when an image becomes the featured image (even if the size is excluded in the general settings)
+* Fix: the main file of the images uploaded with the client-side processing (WP 7.2+) was deleted when the scaled version was cleaned up, leaving the full size with 0x0 dimensions
+
 = 9.0.2 =
 * Assets updates
 * Temporary fix for core issue https://core.trac.wordpress.org/ticket/66076 (image caption can't be edited in the media modals because of this core issue)

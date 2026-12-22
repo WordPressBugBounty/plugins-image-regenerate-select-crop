@@ -5,7 +5,7 @@
  * Description: Regenerate and crop the images, see details and use additional actions for image sizes and generated sub-sizes, clean up, placeholders, custom rules, register new image sizes, crop medium settings, WP-CLI commands, optimize images.
  * Text Domain: sirsc
  * Domain Path: /langs
- * Version:     9.0.2
+ * Version:     9.0.3
  * Author:      Iulia Cazan
  * Author URI:  https://profiles.wordpress.org/iulia-cazan
  * Donate link: https://www.paypal.com/cgi-bin/webscr?cmd=_s-xclick&hosted_button_id=JJA37EHZXWUTJ
@@ -34,8 +34,8 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'SIRSC_VER', 9.02 );
-define( 'SIRSC_VER_TEXT', '9.0.2' );
+define( 'SIRSC_VER', 9.03 );
+define( 'SIRSC_VER_TEXT', '9.0.3' );
 define( 'SIRSC_FILE', __FILE__ );
 define( 'SIRSC_DIR', \plugin_dir_path( __FILE__ ) );
 define( 'SIRSC_URL', \plugin_dir_url( __FILE__ ) );
@@ -273,6 +273,8 @@ class SIRSC_Image_Regenerate_Select_Crop {
 		// filter_some_more_based_on_metadata can skip the WP_Query on modern WP.
 		add_filter( 'intermediate_image_sizes_advanced', [ $called, 'filter_ignore_global_image_sizes' ], 0, 3 );
 		add_filter( 'wp_generate_attachment_metadata', [ $called, 'wp_generate_attachment_metadata' ], 1, 2 );
+		add_action( 'added_post_meta', [ $called, 'maybe_generate_featured_image_sizes' ], 20, 4 );
+		add_action( 'updated_post_meta', [ $called, 'maybe_generate_featured_image_sizes' ], 20, 4 );
 		if ( self::$wp_ver < 5.3 ) {
 			// On WP 5.3+, wp_create_image_subsizes saves metadata after each individual
 			// subsize, so added_post_meta fires mid-generation. For 5.3+ the missing-sizes
@@ -663,6 +665,14 @@ class SIRSC_Image_Regenerate_Select_Crop {
 					}
 				}
 				$sizes = $new_sizes;
+			}
+			if ( ! empty( self::$settings['restrict_sizes_to_these_only'] ) ) {
+				// A rule that restricts the sizes (including the featured image sizes) overrides the excluded sizes.
+				foreach ( self::$settings['restrict_sizes_to_these_only'] as $restricted ) {
+					if ( isset( $init[ $restricted ] ) ) {
+						$sizes[ $restricted ] = $init[ $restricted ];
+					}
+				}
 			}
 			if ( true === $usable ) {
 				if ( ! empty( self::$settings['complete_global_ignore'] ) ) {
@@ -3162,15 +3172,32 @@ class SIRSC_Image_Regenerate_Select_Crop {
 			$uploads = wp_get_upload_dir();
 
 			if ( false === apply_filters( 'sirsc_keep_scaled', false ) ) {
-				if ( ! empty( $filter_out['file'] )
-					&& ( substr_count( $filter_out['file'], '-scaled.' ) || substr_count( $filter_out['file'], '-scaled-' ) ) ) {
-					$initial                      = $filter_out['file'];
-					$filter_out['file']           = str_replace( '-scaled.', '.', $initial );
-					$filter_out['file']           = str_replace( '-scaled-', '-', $filter_out['file'] );
-					$filter_out['original_image'] = wp_basename( str_replace( '-scaled.', '.', $initial ) );
-					$filter_out['original_image'] = str_replace( '-scaled-', '-', $filter_out['original_image'] );
+				// With the client-side processing (WP 7.2+), the scaled sideload updates the attached file only, while the
+				// metadata file can still point to the original. The scaled file can be referenced by either of these.
+				$scaled_rel = '';
+				$attached   = (string) get_post_meta( $attachment_id, '_wp_attached_file', true );
+				foreach ( [ $filter_out['file'] ?? '', $attached ] as $candidate ) {
+					if ( ! empty( $candidate )
+						&& ( substr_count( $candidate, '-scaled.' ) || substr_count( $candidate, '-scaled-' ) ) ) {
+						$scaled_rel = $candidate;
+						break;
+					}
+				}
 
-					update_attached_file( $attachment_id, $filter_out['file'] );
+				if ( ! empty( $scaled_rel ) ) {
+					$unscaled = str_replace( '-scaled.', '.', $scaled_rel );
+					$unscaled = str_replace( '-scaled-', '-', $unscaled );
+
+					if ( file_exists( trailingslashit( $uploads['basedir'] ) . $unscaled ) ) {
+						$initial                      = $scaled_rel;
+						$filter_out['file']           = $unscaled;
+						$filter_out['original_image'] = wp_basename( $unscaled );
+
+						update_attached_file( $attachment_id, $filter_out['file'] );
+					} else {
+						// The unscaled file is missing, the scaled one is the only one available and it must be kept.
+						$initial = '';
+					}
 				} else {
 					$initial = ! empty( $filter_out['file'] ) ? str_replace( '.', '-scaled.', $filter_out['file'] ) : '';
 				}
@@ -3390,6 +3417,49 @@ class SIRSC_Image_Regenerate_Select_Crop {
 
 		$meta = wp_get_attachment_metadata( $post_id );
 		update_post_meta( $post_id, '_sirsc_attachment_metadata', $meta );
+	}
+
+	/**
+	 * Generate the sizes that the rules set for the featured images, when an image becomes the featured image of a post.
+	 *
+	 * An image becomes featured only after its upload was processed (when the post is saved), hence the sizes that the
+	 * rules allow only for the featured images (the "for featured" sizes) are generated here, if missing.
+	 *
+	 * @param int|string $meta_id    The meta ID.
+	 * @param int|string $post_id    The post ID (the one that gets the featured image).
+	 * @param string     $meta_key   The meta key.
+	 * @param mixed      $meta_value The meta value (the featured attachment ID).
+	 */
+	public static function maybe_generate_featured_image_sizes( $meta_id = '', $post_id = '', $meta_key = '', $meta_value = '' ) {
+		if ( '_thumbnail_id' !== $meta_key || empty( $post_id ) || empty( $meta_value ) ) {
+			// Fail-fast.
+			return;
+		}
+
+		$attachment_id = (int) $meta_value;
+		if ( $attachment_id <= 0 || ! wp_attachment_is_image( $attachment_id ) ) {
+			// Fail-fast.
+			return;
+		}
+
+		if ( empty( self::$user_custom_rules_usable ) || ! in_array( true, array_map( fn( $rule ) => ! empty( $rule['forfeatured'] ), (array) self::$user_custom_rules_usable ), true ) ) {
+			// Fail-fast, there is no rule that sets sizes for the featured images.
+			return;
+		}
+
+		// Do it only once per request and attachment (the meta can be added and then updated).
+		static $processed = [];
+		if ( in_array( $attachment_id, $processed, true ) ) {
+			return;
+		}
+		$processed[] = $attachment_id;
+
+		\SIRSC\Helper\debug( 'FEATURED IMAGE SET ' . $attachment_id . ' FOR POST ' . (int) $post_id, true, true );
+
+		// The sub-sizes info is cached per request, rebuild it with the settings that the featured rules set.
+		self::$subsizes_info = [];
+		\SIRSC\Helper\make_images_if_not_exists( $attachment_id, 'all', '', 0, false );
+		self::$subsizes_info = [];
 	}
 
 	/**

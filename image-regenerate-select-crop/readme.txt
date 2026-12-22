@@ -4,7 +4,7 @@ Donate link: https://www.paypal.com/cgi-bin/webscr?cmd=_s-xclick&hosted_button_i
 Tags: image optimization, crop, regenerate, cleanup, bulk regenerate
 Requires at least: 5.3
 Tested up to: 7.2
-Stable tag: 9.0.2
+Stable tag: 9.0.3
 Requires PHP: 7.3.5
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -67,9 +67,10 @@ https://youtu.be/3hRSXMx3dcU
 
 
 == Changelog ==
-= 9.0.2 =
-* Assets updates
-* Temporary fix for core issue https://core.trac.wordpress.org/ticket/66076 (image caption can't be edited in the media modals because of this core issue)
+= 9.0.3 =
+* Advanced rules: the size forced as the original is shown as checked and locked in the rule sizes (it is always generated)
+* Fix: the sizes that a rule sets for the featured images are generated when an image becomes the featured image (even if the size is excluded in the general settings)
+* Fix: the main file of the images uploaded with the client-side processing (WP 7.2+) was deleted when the scaled version was cleaned up, leaving the full size with 0x0 dimensions
 
 See the [changelog](https://plugins.svn.wordpress.org/image-regenerate-select-crop/trunk/changelog.txt) for detailed information on changes made in the earlier versions.
 

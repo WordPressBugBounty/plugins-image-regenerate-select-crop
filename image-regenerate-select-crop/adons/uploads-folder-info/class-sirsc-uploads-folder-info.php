@@ -159,6 +159,10 @@ class SIRSC_Adons_Uploads_Folder_Info {
 	 * @param array $info Computed info.
 	 */
 	public static function display_summary( $info = '' ) { // phpcs:ignore
+		if ( wp_doing_ajax() ) {
+			// The AJAX calls (not the screen renders) need an options manager and the iterator nonce.
+			\SIRSC\Iterator\is_valid_ajax();
+		}
 		$info = ( empty( $info ) ) ? get_transient( 'sirsc_adon_uploads_folder_summary' ) : $info;
 		if ( ! empty( $info ) ) {
 			$root = $info[0];
@@ -279,6 +283,10 @@ class SIRSC_Adons_Uploads_Folder_Info {
 	 * Compute size.
 	 */
 	public static function display_filesinfo() {
+		if ( wp_doing_ajax() ) {
+			// The AJAX calls (not the screen renders) need an options manager and the iterator nonce.
+			\SIRSC\Iterator\is_valid_ajax();
+		}
 		$is_ajax = false;
 		$act     = filter_input( INPUT_GET, 'action', FILTER_DEFAULT );
 		if ( ! empty( $act ) && 'sirsc_adon_ufi_execute_refresh' === $act ) {

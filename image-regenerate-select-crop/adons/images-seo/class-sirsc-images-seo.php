@@ -3,7 +3,7 @@
  * Images SEO extension.
  *
  * @package sirsc
- * @version 8.0.0
+ * @version 9.0.4
  */
 
 // phpcs:disable WordPress.WP.I18n.TextDomainMismatch
@@ -224,7 +224,7 @@ class SIRSC_Adons_Images_SEO {
 					// Fail-fast, not a targeted type.
 					return $metadata;
 				}
-				$title = get_the_title( $post->post_parent );
+				$title = self::plain_title( $post->post_parent );
 				if ( ! empty( $title ) ) {
 					self::rename_image_filename( $attachment_id, $title, 0, 'attachment', false );
 				}
@@ -280,17 +280,20 @@ class SIRSC_Adons_Images_SEO {
 
 			if ( ! empty( self::$settings['override_caption'] ) ) {
 				$post_update['post_excerpt'] = $title;
-				$attrs_hints[]               = __( 'the caption', 'sirsc' );
+
+				$attrs_hints[] = __( 'the caption', 'sirsc' );
 			}
 
 			if ( ! empty( self::$settings['override_title'] ) ) {
 				$post_update['post_title'] = $title;
-				$attrs_hints[]             = __( 'the title', 'sirsc' );
+
+				$attrs_hints[] = __( 'the title', 'sirsc' );
 			}
 
 			if ( ! empty( self::$settings['override_permalink'] ) ) {
 				$post_update['post_name'] = sanitize_title( $title );
-				$attrs_hints[]            = __( 'the permalink', 'sirsc' );
+
+				$attrs_hints[] = __( 'the permalink', 'sirsc' );
 			}
 
 			if ( ! empty( $attrs_hints ) ) {
@@ -408,7 +411,7 @@ class SIRSC_Adons_Images_SEO {
 					$extra      = '<li>' . implode( ' &bull; ', $extra_hints ) . '</li>';
 					$change_log = str_replace( '</ul>', $extra . '</ul>', $change_log );
 				}
-				echo '<div class="file-info sirsc_imgseo-item-processed as-box sirsc_imgseo-label-wrap-' . $type . ' ' . $result_class . '"><div class="label-row"><span>' . esc_html__( 'Attachment ID', 'sirsc' ) . ' <b>' . $id . '</b></span>' . $renamed . '<label class="sirsc_imgseo-label-info">' . $type . '</label></div><div>' . esc_html__( 'New Title', 'sirsc' ) . ' <strong>' . $title . '</strong></div><div class="small-font">' . $change_log . $message . '</div></div>'; // phpcs:ignore
+				echo '<div class="file-info sirsc_imgseo-item-processed as-box sirsc_imgseo-label-wrap-' . esc_attr( $type ) . ' ' . esc_attr( $result_class ) . '"><div class="label-row"><span>' . esc_html__( 'Attachment ID', 'sirsc' ) . ' <b>' . (int) $id . '</b></span>' . $renamed . '<label class="sirsc_imgseo-label-info">' . esc_html( $type ) . '</label></div><div>' . esc_html__( 'New Title', 'sirsc' ) . ' <strong>' . esc_html( $title ) . '</strong></div><div class="small-font">' . $change_log . $message . '</div></div>'; // phpcs:ignore
 			}
 
 			// Attempt to clear the attachment cache.
@@ -901,17 +904,20 @@ class SIRSC_Adons_Images_SEO {
 	public static function assess_attachment_title( $row, $type ) { // phpcs:ignore
 		// Assess in the order of priority.
 		$query_args = [
-			'post_type'   => explode( ',', $type ),
-			'post_status' => 'any',
+			'post_type'              => explode( ',', $type ),
+			'post_status'            => 'any',
 			'meta_query'  => [ // phpcs:ignore
 				[
 					'key'   => '_thumbnail_id',
 					'value' => $row->ID,
 				],
 			],
-			'numberposts' => 1,
-			'orderby'     => 'date',
-			'order'       => 'DESC',
+			'numberposts'            => 1,
+			'no_found_rows'          => true,
+			'update_post_term_cache' => false,
+			'update_post_meta_cache' => false,
+			'orderby'                => 'date',
+			'order'                  => 'DESC',
 		];
 
 		$query = new WP_Query( $query_args );
@@ -925,18 +931,21 @@ class SIRSC_Adons_Images_SEO {
 
 		// Assess if the image is used in a product gallery.
 		$query_args = [
-			'post_type'   => explode( ',', $type ),
-			'post_status' => 'any',
+			'post_type'              => explode( ',', $type ),
+			'post_status'            => 'any',
 			'meta_query'  => [ // phpcs:ignore
 				[
 					'key'     => '_product_image_gallery',
-					'value'   => $row->ID,
-					'compare' => 'LIKE',
+					'value'   => '(^|,)' . (int) $row->ID . '(,|$)', // Whole ID in the comma-separated list.
+					'compare' => 'REGEXP',
 				],
 			],
-			'numberposts' => 1,
-			'orderby'     => 'date',
-			'order'       => 'DESC',
+			'numberposts'            => 1,
+			'no_found_rows'          => true,
+			'update_post_term_cache' => false,
+			'update_post_meta_cache' => false,
+			'orderby'                => 'date',
+			'order'                  => 'DESC',
 		];
 
 		$query = new WP_Query( $query_args );
@@ -951,12 +960,15 @@ class SIRSC_Adons_Images_SEO {
 		// Assess if the image has a parent.
 		if ( ! empty( $row->post_parent ) ) {
 			$query_args = [
-				'post_type'   => explode( ',', $type ),
-				'post_status' => 'any',
-				'post__in'    => [ $row->post_parent ],
-				'numberposts' => 1,
-				'orderby'     => 'date',
-				'order'       => 'DESC',
+				'post_type'              => explode( ',', $type ),
+				'post_status'            => 'any',
+				'post__in'               => [ $row->post_parent ],
+				'numberposts'            => 1,
+				'no_found_rows'          => true,
+				'update_post_term_cache' => false,
+				'update_post_meta_cache' => false,
+				'orderby'                => 'date',
+				'order'                  => 'DESC',
 			];
 
 			$query = new WP_Query( $query_args );
@@ -986,6 +998,27 @@ class SIRSC_Adons_Images_SEO {
 	}
 
 	/**
+	 * Plain text of a title: without tags and with the HTML entities decoded (the stored title can have `&amp;`, and the filtered title has
+	 * `&#038;`, both would end up as "amp" in a file name, while the exact title gives the file name without it).
+	 *
+	 * @param  string $text The text.
+	 * @return string
+	 */
+	public static function plain_text( $text ) {
+		return trim( html_entity_decode( wp_strip_all_tags( (string) $text ), ENT_QUOTES, 'UTF-8' ) );
+	}
+
+	/**
+	 * The plain text title of a post (not filtered with the display filters, e.g. wptexturize).
+	 *
+	 * @param  int $post_id Post ID.
+	 * @return string
+	 */
+	public static function plain_title( $post_id ) {
+		return self::plain_text( get_post_field( 'post_title', (int) $post_id ) );
+	}
+
+	/**
 	 * Attempt to generate a unique filename.
 	 *
 	 * @param  string $dir     Base directory.
@@ -996,6 +1029,7 @@ class SIRSC_Adons_Images_SEO {
 	 * @return string
 	 */
 	public static function generate_filename( $dir, $title, $type, $count = 0, $initial = '' ) { // phpcs:ignore
+		$title        = self::plain_text( $title );
 		$new_filename = '';
 		while ( '' === $new_filename ) {
 			$suffix   = ! empty( $count ) ? '-' . $count : '';
@@ -1077,7 +1111,7 @@ class SIRSC_Adons_Images_SEO {
 		$upls  = wp_upload_dir();
 		$base  = trailingslashit( $upls['baseurl'] );
 		$items = [];
-		$title = get_the_title( $id );
+		$title = self::plain_title( $id );
 		$meta  = get_post_meta( $id, '_thumbnail_id', true );
 		if ( ! empty( $meta ) ) {
 			$filename = wp_get_attachment_image_src( (int) $meta, 'full' );
@@ -1154,7 +1188,7 @@ class SIRSC_Adons_Images_SEO {
 			$upls     = wp_upload_dir();
 			$base     = trailingslashit( $upls['baseurl'] );
 			$items    = [];
-			$title    = get_the_title( $id );
+			$title    = self::plain_title( $id );
 			$filename = wp_get_attachment_image_src( (int) $id, 'full' );
 			$items[]  = [
 				'type'      => 'attachment',
@@ -1175,7 +1209,7 @@ class SIRSC_Adons_Images_SEO {
 	 * @param string $title The expected title.
 	 */
 	public static function regenerate_filenames_by_post( $id, $title = '' ) { // phpcs:ignore
-		$title = empty( $title ) ? get_the_title( $id ) : $title;
+		$title = empty( $title ) ? self::plain_title( $id ) : $title;
 		$type  = get_post_type( $id );
 		$items = self::get_attachments_by_post( $id );
 		if ( ! empty( $items ) ) {

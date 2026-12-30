@@ -15,11 +15,11 @@ defined( 'ABSPATH' ) || exit;
 $page  = filter_input( INPUT_GET, 'page', FILTER_VALIDATE_INT );
 $page  = empty( $page ) ? 1 : abs( $page );
 $max   = filter_input( INPUT_GET, 'maxpage', FILTER_VALIDATE_INT );
-$size  = rawurlencode( filter_input( INPUT_GET, 'sizename', FILTER_DEFAULT ) );
-$mime  = rawurlencode( filter_input( INPUT_GET, 'mimetype', FILTER_DEFAULT ) );
+$size  = sanitize_text_field( (string) filter_input( INPUT_GET, 'sizename', FILTER_DEFAULT ) );
+$mime  = sanitize_text_field( (string) filter_input( INPUT_GET, 'mimetype', FILTER_DEFAULT ) );
 $valid = filter_input( INPUT_GET, 'valid', FILTER_VALIDATE_INT );
-$aid   = filter_input( INPUT_GET, 'aid', FILTER_DEFAULT );
-$title = filter_input( INPUT_GET, 'title', FILTER_DEFAULT );
+$aid   = (string) filter_input( INPUT_GET, 'aid', FILTER_DEFAULT );
+$title = (string) filter_input( INPUT_GET, 'title', FILTER_DEFAULT );
 
 $args = [
 	'base'               => '%_%',
@@ -79,7 +79,7 @@ if ( ! empty( $size ) ) {
 	$args[]  = 'image/%';
 } elseif ( ! empty( $mime ) ) {
 	$tquery .= ' and mimetype like %s ';
-	$args[]  = ( 'na' !== $mime ) ? '%/' . $mime : '';
+	$args[]  = ( 'na' !== $mime ) ? '%/' . $wpdb->esc_like( $mime ) : '';
 }
 $tquery .= ' order by id limit %d,%d ';
 $args[]  = $offset;

@@ -249,7 +249,8 @@ function show_image_single_size_info( $id, $size, $filename = '', $all_size = []
 
 	$regenerate_button = '<a class="sirsc-regenerate-size button has-icon tiny last" tabindex="0" onclick="sirscSingleRegenerateSize(\'' . $id . '\', \'' . $size . '\');" title="' . \esc_attr__( 'Regenerate', 'sirsc' ) . '"><b class="dashicons dashicons-update"></b></a>';
 
-	$regenerate_input = '<div class="sirsc-small-info-secondary quality"><div>' . \esc_html__( 'Custom quality', 'sirsc' ) . '</div><div class="sirsc-small-info-secondary as-row no-margin quality"><div><input type="number" name="selected_quality" id="selected_quality' . $idd . '" value="' . $size_quality . '" class="sirsc-size-quality"></div>' . $regenerate_button . '</div></div>';
+	$regenerate_input = '
+		<div class="sirsc-small-info-secondary quality"><div>' . \esc_html__( 'Quality', 'sirsc' ) . ' ' . \esc_html__( '(default/custom)', 'sirsc' ) . '</div><div class="sirsc-small-info-secondary as-row no-margin quality action"><div>' . $size_quality . '</div><div><input type="number" name="selected_quality" id="selected_quality' . $idd . '" value="' . $size_quality . '" class="sirsc-size-quality"></div>' . $regenerate_button . '[#DEL#]</div></div>';
 
 	if ( $computed->info->can_be_generated ) {
 		if ( $computed->info->is_native_crop_type ) {
@@ -293,6 +294,12 @@ function show_image_single_size_info( $id, $size, $filename = '', $all_size = []
 			$del = '<a class="sirsc-delete-size button has-icon tiny" tabindex="0" onclick="sirscStartDelete(\'' . $id . '\', \'' . $size . '\');" title="' . \esc_attr__( 'Delete', 'sirsc' ) . '"><b class="dashicons dashicons-trash"></b></a>';
 		}
 	}
+
+	if ( empty( $del ) ) {
+		$del = '<div class="sirsc-delete-size button has-icon tiny disabled"></div>';
+	}
+
+	$action = str_replace( '[#DEL#]', $del, $action );
 	?>
 	<div class="sirsc-size infobox">
 		<div class="as-row bg-secondary">
@@ -326,15 +333,6 @@ function show_image_single_size_info( $id, $size, $filename = '', $all_size = []
 				</div>
 			</div>
 			<div class="action-box second bg-neutral">
-				<div class="sirsc-small-info-secondary as-row space-between a-middle default-quality">
-					<div>
-						<div>
-							<?php \esc_html_e( 'Default quality', 'sirsc' ); ?>:
-							<b><?php echo $size_quality; // phpcs:ignore ?></b>
-						</div>
-					</div>
-					<?php echo $del; // phpcs:ignore ?>
-				</div>
 				<?php echo $action; // phpcs:ignore ?>
 			</div>
 		</div>
@@ -1196,11 +1194,62 @@ function attachment_listing_summary( $id, $image = [], $wrap = '' ) { // phpcs:i
 		<?php endforeach; ?>
 	</table>
 	<?php
+	featured_image_usage_hint( $id );
 	if ( $use_wrapper ) {
 		?>
 		</div>
 		<?php
 	}
+}
+
+/**
+ * Output a hint that an attachment is used as featured image, with the list of the posts that use it.
+ *
+ * @param int $id Attachment ID.
+ */
+function featured_image_usage_hint( $id ) { // phpcs:ignore
+	$info  = \SIRSC::get_featuring_info( (int) $id );
+	$posts = $info['ids'];
+	if ( empty( $posts ) ) {
+		// Fail-fast, the image is not a featured image.
+		return;
+	}
+
+	$first = (int) $posts[0];
+	$total = (int) $info['total'];
+	if ( $total > 1 ) {
+		// Load the titles of the listed posts with one query.
+		_prime_post_caches( $posts, false, false );
+	}
+	$icon = '<span class="dashicons dashicons-star-filled" title="' . \esc_attr__( 'The sizes that the rules set for the featured images apply to this image.', 'sirsc' ) . '"></span>' . \esc_html__( 'Featured image', 'sirsc' );
+	?>
+	<div class="sirsc-featured-hint">
+		<?php if ( 1 === $total ) : ?>
+			<div class="label">
+				<?php echo $icon; // phpcs:ignore ?>
+				<a href="<?php echo \esc_url( (string) get_edit_post_link( $first ) ); ?>">#<?php echo (int) $first; ?></a>
+			</div>
+		<?php else : ?>
+			<details>
+				<summary>
+					<?php echo $icon; // phpcs:ignore ?>
+					<?php
+					/* translators: %d: number of posts. */
+					echo \esc_html( sprintf( _n( 'of %d post', 'of %d posts', $total, 'sirsc' ), $total ) );
+					?>
+				</summary>
+				<ul>
+					<?php foreach ( $posts as $post_id ) : ?>
+						<li>
+							<a href="<?php echo \esc_url( (string) get_edit_post_link( $post_id ) ); ?>">#<?php echo (int) $post_id; ?></a>
+							<?php echo \esc_html( wp_trim_words( \get_the_title( $post_id ), 6 ) ); ?>
+						</li>
+					<?php endforeach; ?>
+				</ul>
+			</details>
+		<?php endif; ?>
+	</div>
+	<?php
 }
 
 /**
@@ -1536,9 +1585,9 @@ function bulk_action_query( $size, $cpt, $limit = 1, $prefix = '' ) { // phpcs:i
 
 	if ( \SIRSC::$is_cron ) {
 		if ( empty( $prefix ) ) {
-			$limit = \SIRSC::$settings['cron_batch_regenerate'];
+			$limit = max( 1, (int) ( \SIRSC::$settings['cron_batch_regenerate'] ?? 30 ) );
 		} else {
-			$limit = \SIRSC::$settings['cron_batch_cleanup'];
+			$limit = max( 1, (int) ( \SIRSC::$settings['cron_batch_cleanup'] ?? 30 ) );
 		}
 	}
 
@@ -1577,11 +1626,37 @@ function bulk_action_query( $size, $cpt, $limit = 1, $prefix = '' ) { // phpcs:i
 		}
 	}
 
-	$query = $wpdb->prepare( ' SELECT #[VAR]# FROM ' . $wpdb->posts . ' as p ' . $join . ' WHERE p.ID ' . $compare . ' %d AND ( p.post_mime_type like %s and p.post_mime_type not like %s )' . $where . ' ORDER BY p.ID ' . $ord . ' ', (int) $result['latest_id'], $wpdb->esc_like( 'image/' ) . '%', $wpdb->esc_like( 'image/svg' ) . '%' );// phpcs:ignore
-	$total = $wpdb->get_var( str_replace( '#[VAR]#', 'count(distinct p.ID)', $query ) ); // phpcs:ignore
+	$query = $wpdb->prepare( ' SELECT distinct p.ID FROM ' . $wpdb->posts . ' as p ' . $join . ' WHERE p.ID ' . $compare . ' %d AND ( p.post_mime_type like %s and p.post_mime_type not like %s )' . $where, (int) $result['latest_id'], $wpdb->esc_like( 'image/' ) . '%', $wpdb->esc_like( 'image/svg' ) . '%' );// phpcs:ignore
 
-	$result['total'] = (int) $total;
-	$result['rows']  = $wpdb->get_results( str_replace( '#[VAR]#', 'distinct p.ID', $query ) . ' LIMIT 0,' . (int) $limit ); // phpcs:ignore
+	// The rows of the batch stop at the first matches.
+	$result['rows'] = $wpdb->get_results( $query . ' ORDER BY p.ID ' . $ord . ' LIMIT 0,' . (int) $limit ); // phpcs:ignore
+
+	if ( ! empty( $result['rows'] ) ) {
+		// The exact remaining count is computed once (a metadata LIKE scan of the library) and then carried from batch
+		// to batch: the cursor advances past the rows of the batch, so the next remaining count is this one minus them.
+		// If the cursor is not where the cache expects it (restart, partial batch, other run) or an attachment was added, it is counted again.
+		$trans_id = 'sirsc-bulk-rem-' . md5( $prefix . '|' . $size . '|' . $cpt . '|' . $ord . '|' . (int) ! empty( \SIRSC::$settings['regenerate_only_featured'] ) );
+		$max_id   = (int) $wpdb->get_var( "SELECT MAX(ID) FROM {$wpdb->posts} WHERE post_type = 'attachment'" ); // phpcs:ignore
+		$cached   = \get_transient( $trans_id );
+		if ( count( $result['rows'] ) < (int) $limit ) {
+			// The batch is not full, these are all the remaining items.
+			$total = count( $result['rows'] );
+		} elseif ( is_array( $cached ) && isset( $cached['cursor'], $cached['remaining'], $cached['max_id'] ) && (int) $cached['cursor'] === (int) $result['latest_id'] && (int) $cached['max_id'] === $max_id ) {
+			// Same cursor and no new attachment since the last count.
+			$total = (int) $cached['remaining'];
+		} else {
+			$total = (int) $wpdb->get_var( 'SELECT count(*) FROM ( ' . $query . ' ) as t' ); // phpcs:ignore
+		}
+
+		$result['total'] = max( $total, count( $result['rows'] ) );
+
+		$last_row = end( $result['rows'] );
+		\set_transient( $trans_id, [
+			'cursor'    => (int) $last_row->ID,
+			'remaining' => max( 0, $result['total'] - count( $result['rows'] ) ),
+			'max_id'    => $max_id,
+		], HOUR_IN_SECONDS );
+	}
 
 	return $result;
 }

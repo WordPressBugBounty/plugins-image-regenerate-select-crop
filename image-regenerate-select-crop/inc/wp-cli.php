@@ -268,6 +268,10 @@ if ( defined( 'WP_CLI' ) && WP_CLI ) {
 									// This might be restricted from the theme or the plugin custom rules.
 									continue;
 								}
+								if ( 'all' === $size_name && in_array( $sn, (array) ( \SIRSC::$settings['complete_global_ignore'] ?? [] ), true ) ) {
+									// The ignored sizes are not part of "all" (a size requested by name is still processed).
+									continue;
+								}
 
 								\SIRSC\Debug\bulk_log_write( 'WP-CLI regenerate ' . $v['ID'] . ' ' . $sn );
 								$filename = get_attached_file( $v['ID'] );

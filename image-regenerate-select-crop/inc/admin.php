@@ -275,10 +275,12 @@ function make_preset_colors_tokens() {
 	$style = '
 	:root {
 		--sirsc-color-main: ' . $main . ';
-		--sirsc-color-focus: ' . $focus . ';
+		--sirsc-color-focus: color-mix(in srgb, ' . $main . ', #ffffff 3%);
 		--sirsc-color-icon: ' . $icon . ';
-		--sirsc-color-faded: ' . $main . '25;
-	}';
+		--sirsc-color-faded: color-mix(in srgb, ' . $main . ', transparent 85%);
+		--sirsc-color-dark: color-mix(in srgb, ' . $main . ', #000000 4%);
+	}
+	';
 
 	// Return the minified string.
 	$style = ! empty( $style ) ? trim( preg_replace( '/\s\s+/', ' ', $style ) ) : '';

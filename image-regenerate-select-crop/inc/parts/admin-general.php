@@ -47,7 +47,9 @@ namespace SIRSC\Admin;
 			<input type="checkbox" name="sirsc[disable_woo_thregen]" id="sirsc_disable_woo_thregen"
 				<?php \checked( true, $settings['disable_woo_thregen'] ); ?> <?php setting_is_readonly( 'disable_woo_thregen' ); ?> data-sirsc-autosubmit="change">
 			<?php \esc_html_e( 'turn off the WooCommerce background thumbnails regenerate', 'sirsc' ); ?>
+			<?php the_info_icon( 'info_disable_woo_thregen', 'last' ); ?>
 		</label>
+		<?php the_info_text( 'info_disable_woo_thregen', \__( 'This option turns off the WooCommerce regeneration of the product images: the one that runs in the background (when the WooCommerce image settings change) and the one that runs on the fly, when a product image size (thumbnail, single, gallery thumbnail) is requested and its file is missing. The image sizes remain under the control of this plugin.', 'sirsc' ) ); ?>
 	<?php endif; ?>
 
 	<?php if ( defined( 'EWWW_IMAGE_OPTIMIZER_PLUGIN_PATH' ) ) : ?>

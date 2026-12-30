@@ -2,14 +2,14 @@
 # This file is distributed under the GPL2.
 msgid ""
 msgstr ""
-"Project-Id-Version: Image Regenerate & Select Crop 9.0.2\n"
+"Project-Id-Version: Image Regenerate & Select Crop 9.0.4\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/sirsc\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-20T14:30:21+00:00\n"
+"POT-Creation-Date: 2026-12-30T16:29:26+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: sirsc\n"
@@ -18,8 +18,8 @@ msgstr ""
 #: image-regenerate-select-crop.php
 #: inc/admin.php:156
 #: inc/admin.php:157
-#: inc/admin.php:403
-#: inc/admin.php:655
+#: inc/admin.php:405
+#: inc/admin.php:657
 #: inc/parts/notice-update.php:16
 msgid "Image Regenerate & Select Crop"
 msgstr ""
@@ -56,74 +56,74 @@ msgstr ""
 msgid "the alternative text"
 msgstr ""
 
-#: adons/images-seo/class-sirsc-images-seo.php:283
+#: adons/images-seo/class-sirsc-images-seo.php:284
 msgid "the caption"
 msgstr ""
 
-#: adons/images-seo/class-sirsc-images-seo.php:288
+#: adons/images-seo/class-sirsc-images-seo.php:290
 msgid "the title"
 msgstr ""
 
-#: adons/images-seo/class-sirsc-images-seo.php:293
+#: adons/images-seo/class-sirsc-images-seo.php:296
 msgid "the permalink"
 msgstr ""
 
 #. Translators: %s - attribute.
-#: adons/images-seo/class-sirsc-images-seo.php:298
+#: adons/images-seo/class-sirsc-images-seo.php:301
 #, php-format
 msgid "Updates: %s."
 msgstr ""
 
 #. Translators: %s - path.
-#: adons/images-seo/class-sirsc-images-seo.php:313
-#: adons/images-seo/class-sirsc-images-seo.php:334
+#: adons/images-seo/class-sirsc-images-seo.php:316
+#: adons/images-seo/class-sirsc-images-seo.php:337
 #, php-format
 msgid "No changes for %s."
 msgstr ""
 
 #. Translators: %1$d - sub-sizes replaced.
-#: adons/images-seo/class-sirsc-images-seo.php:383
+#: adons/images-seo/class-sirsc-images-seo.php:386
 #, php-format
 msgid "+ %1$d more sub-sizes"
 msgstr ""
 
-#: adons/images-seo/class-sirsc-images-seo.php:411
+#: adons/images-seo/class-sirsc-images-seo.php:414
 msgid "Attachment ID"
 msgstr ""
 
-#: adons/images-seo/class-sirsc-images-seo.php:411
+#: adons/images-seo/class-sirsc-images-seo.php:414
 msgid "New Title"
 msgstr ""
 
-#: adons/images-seo/class-sirsc-images-seo.php:434
-#: adons/images-seo/class-sirsc-images-seo.php:470
-#: adons/images-seo/class-sirsc-images-seo.php:483
-#: adons/images-seo/class-sirsc-images-seo.php:484
+#: adons/images-seo/class-sirsc-images-seo.php:437
+#: adons/images-seo/class-sirsc-images-seo.php:473
+#: adons/images-seo/class-sirsc-images-seo.php:486
+#: adons/images-seo/class-sirsc-images-seo.php:487
 #: inc/adons.php:163
 msgid "Images SEO"
 msgstr ""
 
-#: adons/images-seo/class-sirsc-images-seo.php:456
+#: adons/images-seo/class-sirsc-images-seo.php:459
 msgid "You can rename this attachment files (including the generated sub-sizes) and other attributes."
 msgstr ""
 
-#: adons/images-seo/class-sirsc-images-seo.php:458
+#: adons/images-seo/class-sirsc-images-seo.php:461
 msgid "You can rename and update some attributes of the files uploaded or attached to this post."
 msgstr ""
 
-#: adons/images-seo/class-sirsc-images-seo.php:466
-#: adons/images-seo/class-sirsc-images-seo.php:521
-#: image-regenerate-select-crop.php:3525
+#: adons/images-seo/class-sirsc-images-seo.php:469
+#: adons/images-seo/class-sirsc-images-seo.php:524
+#: image-regenerate-select-crop.php:3825
 #: inc/plugin.php:27
 msgid "Settings"
 msgstr ""
 
-#: adons/images-seo/class-sirsc-images-seo.php:525
+#: adons/images-seo/class-sirsc-images-seo.php:528
 #: adons/images-seo/parts/bulk-rename-output.php:27
 msgid "Bulk rename"
 msgstr ""
 
-#: adons/images-seo/class-sirsc-images-seo.php:530
+#: adons/images-seo/class-sirsc-images-seo.php:533
 #: adons/images-seo/parts/rename-attachment.php:17
 #: adons/images-seo/parts/rename-attachment.php:25
 #: adons/images-seo/parts/rename-other.php:17
@@ -131,27 +131,27 @@ msgstr ""
 msgid "Rename"
 msgstr ""
 
-#: adons/images-seo/class-sirsc-images-seo.php:606
-#: adons/images-seo/class-sirsc-images-seo.php:614
+#: adons/images-seo/class-sirsc-images-seo.php:609
+#: adons/images-seo/class-sirsc-images-seo.php:617
 msgid "Rename result"
 msgstr ""
 
-#: adons/images-seo/class-sirsc-images-seo.php:622
+#: adons/images-seo/class-sirsc-images-seo.php:625
 msgid "You must select an image."
 msgstr ""
 
-#: adons/images-seo/class-sirsc-images-seo.php:637
-#: adons/images-seo/class-sirsc-images-seo.php:664
+#: adons/images-seo/class-sirsc-images-seo.php:640
+#: adons/images-seo/class-sirsc-images-seo.php:667
 #: adons/images-seo/parts/bulk-rename-output.php:31
 msgid "If you want to start the bulk rename of images, you have to select at least one post type."
 msgstr ""
 
-#: adons/images-seo/class-sirsc-images-seo.php:640
+#: adons/images-seo/class-sirsc-images-seo.php:643
 msgid "For performance and speed reasons it is reccommedned to use the wp-cli commands from your terminal, specially if you have a large set of files. When you run the wp-cli command it will prompt for you to enter the site id (or 1 if you are not using a multi-site) and the post type for which you want to bulk rename the files (separate with , if you have more)."
 msgstr ""
 
 #. Translators: %s - example.
-#: adons/images-seo/class-sirsc-images-seo.php:644
+#: adons/images-seo/class-sirsc-images-seo.php:647
 #: inc/parts/admin-advanced.php:61
 #: inc/parts/admin-advanced.php:70
 #: inc/parts/admin-advanced.php:79
@@ -160,50 +160,50 @@ msgstr ""
 msgid "Ex: %s"
 msgstr ""
 
-#: adons/images-seo/class-sirsc-images-seo.php:649
+#: adons/images-seo/class-sirsc-images-seo.php:652
 msgid "Make sure you back up your files and database before running any bulk action, some changes cannot be reverted from the browser."
 msgstr ""
 
-#: adons/images-seo/class-sirsc-images-seo.php:685
+#: adons/images-seo/class-sirsc-images-seo.php:688
 msgid "No processing required."
 msgstr ""
 
-#: adons/images-seo/class-sirsc-images-seo.php:697
+#: adons/images-seo/class-sirsc-images-seo.php:700
 msgid "Processing"
 msgstr ""
 
-#: adons/images-seo/class-sirsc-images-seo.php:711
-#: adons/images-seo/class-sirsc-images-seo.php:741
+#: adons/images-seo/class-sirsc-images-seo.php:714
+#: adons/images-seo/class-sirsc-images-seo.php:744
 msgid "The identified images were renamed."
 msgstr ""
 
 #. Translators: %1$d - count, %2$d - total.
-#: adons/images-seo/class-sirsc-images-seo.php:886
+#: adons/images-seo/class-sirsc-images-seo.php:889
 #, php-format
 msgid "The SEO rename was processed for %1$d items of %2$d."
 msgstr ""
 
-#: adons/images-seo/class-sirsc-images-seo.php:921
+#: adons/images-seo/class-sirsc-images-seo.php:927
 msgid "The SEO rename is based on the post that is using the image as the featured image."
 msgstr ""
 
-#: adons/images-seo/class-sirsc-images-seo.php:946
+#: adons/images-seo/class-sirsc-images-seo.php:955
 msgid "The SEO rename is based on the product that is using the image as a gallery image."
 msgstr ""
 
-#: adons/images-seo/class-sirsc-images-seo.php:966
+#: adons/images-seo/class-sirsc-images-seo.php:978
 msgid "The SEO rename is based on the post parent of the image."
 msgstr ""
 
-#: adons/images-seo/class-sirsc-images-seo.php:976
+#: adons/images-seo/class-sirsc-images-seo.php:988
 msgid "The SEO rename is based on the attachment title."
 msgstr ""
 
-#: adons/images-seo/class-sirsc-images-seo.php:1029
+#: adons/images-seo/class-sirsc-images-seo.php:1063
 msgid "No ID provided."
 msgstr ""
 
-#: adons/images-seo/class-sirsc-images-seo.php:1041
+#: adons/images-seo/class-sirsc-images-seo.php:1075
 #: adons/images-seo/parts/bulk-rename-output.php:15
 #: adons/images-seo/parts/settings.php:17
 msgid "The SEO rename process (on upload, manual rename, bulk rename) uses the current settings (does not apply retroactively), and overrides the filenames and attributes in the database."
@@ -414,58 +414,58 @@ msgstr ""
 msgid "Click to refresh the summary and details (if something was updated in the meanwhile, this will refresh the totals and counts)."
 msgstr ""
 
-#: adons/uploads-folder-info/class-sirsc-uploads-folder-info.php:168
-#: adons/uploads-folder-info/class-sirsc-uploads-folder-info.php:231
-#: adons/uploads-folder-info/class-sirsc-uploads-folder-info.php:246
-#: adons/uploads-inspector/class-sirsc-uploads-inspector.php:345
+#: adons/uploads-folder-info/class-sirsc-uploads-folder-info.php:172
+#: adons/uploads-folder-info/class-sirsc-uploads-folder-info.php:235
+#: adons/uploads-folder-info/class-sirsc-uploads-folder-info.php:250
+#: adons/uploads-inspector/class-sirsc-uploads-inspector.php:349
 msgid "Folder"
 msgstr ""
 
-#: adons/uploads-folder-info/class-sirsc-uploads-folder-info.php:172
-#: adons/uploads-folder-info/class-sirsc-uploads-folder-info.php:234
-#: adons/uploads-folder-info/class-sirsc-uploads-folder-info.php:261
-#: adons/uploads-inspector/class-sirsc-uploads-inspector.php:349
+#: adons/uploads-folder-info/class-sirsc-uploads-folder-info.php:176
+#: adons/uploads-folder-info/class-sirsc-uploads-folder-info.php:238
+#: adons/uploads-folder-info/class-sirsc-uploads-folder-info.php:265
+#: adons/uploads-inspector/class-sirsc-uploads-inspector.php:353
 #: adons/uploads-inspector/parts/files-list.php:138
 msgid "Size"
 msgstr ""
 
-#: adons/uploads-folder-info/class-sirsc-uploads-folder-info.php:175
-#: adons/uploads-folder-info/class-sirsc-uploads-folder-info.php:235
-#: adons/uploads-folder-info/class-sirsc-uploads-folder-info.php:266
-#: adons/uploads-inspector/class-sirsc-uploads-inspector.php:352
+#: adons/uploads-folder-info/class-sirsc-uploads-folder-info.php:179
+#: adons/uploads-folder-info/class-sirsc-uploads-folder-info.php:239
+#: adons/uploads-folder-info/class-sirsc-uploads-folder-info.php:270
+#: adons/uploads-inspector/class-sirsc-uploads-inspector.php:356
 #: adons/uploads-inspector/parts/files-list.php:135
 msgid "Bytes"
 msgstr ""
 
-#: adons/uploads-folder-info/class-sirsc-uploads-folder-info.php:178
-#: adons/uploads-folder-info/class-sirsc-uploads-folder-info.php:232
-#: adons/uploads-folder-info/class-sirsc-uploads-folder-info.php:251
-#: adons/uploads-inspector/class-sirsc-uploads-inspector.php:355
+#: adons/uploads-folder-info/class-sirsc-uploads-folder-info.php:182
+#: adons/uploads-folder-info/class-sirsc-uploads-folder-info.php:236
+#: adons/uploads-folder-info/class-sirsc-uploads-folder-info.php:255
+#: adons/uploads-inspector/class-sirsc-uploads-inspector.php:359
 msgid "Subfolders"
 msgstr ""
 
-#: adons/uploads-folder-info/class-sirsc-uploads-folder-info.php:182
-#: adons/uploads-folder-info/class-sirsc-uploads-folder-info.php:233
-#: adons/uploads-folder-info/class-sirsc-uploads-folder-info.php:256
-#: adons/uploads-inspector/class-sirsc-uploads-inspector.php:359
+#: adons/uploads-folder-info/class-sirsc-uploads-folder-info.php:186
+#: adons/uploads-folder-info/class-sirsc-uploads-folder-info.php:237
+#: adons/uploads-folder-info/class-sirsc-uploads-folder-info.php:260
+#: adons/uploads-inspector/class-sirsc-uploads-inspector.php:363
 msgid "Files"
 msgstr ""
 
-#: adons/uploads-folder-info/class-sirsc-uploads-folder-info.php:190
-#: adons/uploads-inspector/class-sirsc-uploads-inspector.php:367
+#: adons/uploads-folder-info/class-sirsc-uploads-folder-info.php:194
+#: adons/uploads-inspector/class-sirsc-uploads-inspector.php:371
 msgid "Currenty, there is no info."
 msgstr ""
 
-#: adons/uploads-folder-info/class-sirsc-uploads-folder-info.php:208
-#: adons/uploads-folder-info/class-sirsc-uploads-folder-info.php:209
+#: adons/uploads-folder-info/class-sirsc-uploads-folder-info.php:212
+#: adons/uploads-folder-info/class-sirsc-uploads-folder-info.php:213
 #: inc/adons.php:176
 msgid "Uploads Folder Info"
 msgstr ""
 
-#: adons/uploads-folder-info/class-sirsc-uploads-folder-info.php:304
-#: adons/uploads-inspector/class-sirsc-uploads-inspector.php:611
-#: inc/admin.php:378
-#: inc/adons.php:570
+#: adons/uploads-folder-info/class-sirsc-uploads-folder-info.php:312
+#: adons/uploads-inspector/class-sirsc-uploads-inspector.php:631
+#: inc/admin.php:380
+#: inc/adons.php:572
 msgid "Details"
 msgstr ""
 
@@ -486,9 +486,9 @@ msgstr ""
 
 #: adons/uploads-inspector/class-sirsc-uploads-inspector.php:286
 #: inc/cron.php:99
-#: inc/helper.php:2363
-#: inc/helper.php:2411
-#: inc/helper.php:2467
+#: inc/helper.php:2438
+#: inc/helper.php:2486
+#: inc/helper.php:2542
 msgid "The cron task has been scheduled."
 msgstr ""
 
@@ -505,23 +505,23 @@ msgid "This option will also stop the assessment, if that is currently in progre
 msgstr ""
 
 #. Translators: %s - folder name.
-#: adons/uploads-inspector/class-sirsc-uploads-inspector.php:490
+#: adons/uploads-inspector/class-sirsc-uploads-inspector.php:498
 #, php-format
 msgid "Processing the request for %s."
 msgstr ""
 
 #. Translators: %1$s - current page, %2$s - total pages.
-#: adons/uploads-inspector/class-sirsc-uploads-inspector.php:617
+#: adons/uploads-inspector/class-sirsc-uploads-inspector.php:637
 #, php-format
 msgid "The most recent files assessment was executed on %1$s."
 msgstr ""
 
-#: adons/uploads-inspector/class-sirsc-uploads-inspector.php:621
+#: adons/uploads-inspector/class-sirsc-uploads-inspector.php:641
 msgid "Click the files counts below to open the list of assessed items."
 msgstr ""
 
 #. Translators: %1$d - count products, %2$d - total.
-#: adons/uploads-inspector/class-sirsc-uploads-inspector.php:811
+#: adons/uploads-inspector/class-sirsc-uploads-inspector.php:898
 #, php-format
 msgid "There are %1$d items assessed out of %2$d."
 msgstr ""
@@ -534,8 +534,8 @@ msgstr ""
 
 #: adons/uploads-inspector/parts/files-list.php:97
 #: adons/uploads-inspector/parts/files-list.php:115
-#: inc/helper.php:1061
-#: inc/helper.php:1247
+#: inc/helper.php:1059
+#: inc/helper.php:1296
 msgid "File"
 msgstr ""
 
@@ -548,9 +548,9 @@ msgstr ""
 
 #: adons/uploads-inspector/parts/files-list.php:99
 #: adons/uploads-inspector/parts/files-list.php:132
-#: inc/helper.php:322
-#: inc/helper.php:1062
-#: inc/helper.php:2088
+#: inc/helper.php:329
+#: inc/helper.php:1060
+#: inc/helper.php:2163
 msgid "File size"
 msgstr ""
 
@@ -572,7 +572,7 @@ msgstr ""
 #: adons/uploads-inspector/parts/info-list.php:65
 #: adons/uploads-inspector/parts/info-list.php:90
 #: adons/uploads-inspector/parts/info-list.php:95
-#: image-regenerate-select-crop.php:2567
+#: image-regenerate-select-crop.php:2799
 msgid "unknown"
 msgstr ""
 
@@ -602,94 +602,96 @@ msgstr ""
 msgid "Valid images"
 msgstr ""
 
-#: image-regenerate-select-crop.php:299
-#: image-regenerate-select-crop.php:302
-#: image-regenerate-select-crop.php:305
+#: image-regenerate-select-crop.php:307
+#: image-regenerate-select-crop.php:310
+#: image-regenerate-select-crop.php:313
 msgid "Left"
 msgstr ""
 
-#: image-regenerate-select-crop.php:299
-#: image-regenerate-select-crop.php:300
-#: image-regenerate-select-crop.php:301
+#: image-regenerate-select-crop.php:307
+#: image-regenerate-select-crop.php:308
+#: image-regenerate-select-crop.php:309
 msgid "Top"
 msgstr ""
 
-#: image-regenerate-select-crop.php:300
-#: image-regenerate-select-crop.php:302
-#: image-regenerate-select-crop.php:303
-#: image-regenerate-select-crop.php:304
-#: image-regenerate-select-crop.php:306
+#: image-regenerate-select-crop.php:308
+#: image-regenerate-select-crop.php:310
+#: image-regenerate-select-crop.php:311
+#: image-regenerate-select-crop.php:312
+#: image-regenerate-select-crop.php:314
 msgid "Center"
 msgstr ""
 
-#: image-regenerate-select-crop.php:301
-#: image-regenerate-select-crop.php:304
-#: image-regenerate-select-crop.php:307
+#: image-regenerate-select-crop.php:309
+#: image-regenerate-select-crop.php:312
+#: image-regenerate-select-crop.php:315
 msgid "Right"
 msgstr ""
 
-#: image-regenerate-select-crop.php:305
-#: image-regenerate-select-crop.php:306
-#: image-regenerate-select-crop.php:307
+#: image-regenerate-select-crop.php:313
+#: image-regenerate-select-crop.php:314
+#: image-regenerate-select-crop.php:315
 msgid "Bottom"
 msgstr ""
 
-#: image-regenerate-select-crop.php:764
-#: image-regenerate-select-crop.php:898
-#: image-regenerate-select-crop.php:1014
-#: inc/admin.php:446
-#: inc/admin.php:972
-#: inc/admin.php:1059
-#: inc/adons.php:666
+#: image-regenerate-select-crop.php:807
+#: image-regenerate-select-crop.php:941
+#: image-regenerate-select-crop.php:1057
+#: inc/admin.php:448
+#: inc/admin.php:974
+#: inc/admin.php:1061
+#: inc/adons.php:668
 #: inc/calls.php:52
 #: inc/calls.php:56
+#: inc/calls.php:97
 #: inc/debug.php:120
-#: inc/iterator.php:126
+#: inc/iterator.php:127
 msgid "Action not allowed."
 msgstr ""
 
-#: image-regenerate-select-crop.php:764
-#: image-regenerate-select-crop.php:898
-#: image-regenerate-select-crop.php:1014
-#: inc/admin.php:972
+#: image-regenerate-select-crop.php:807
+#: image-regenerate-select-crop.php:941
+#: image-regenerate-select-crop.php:1057
+#: inc/admin.php:974
 #: inc/calls.php:52
 #: inc/calls.php:56
-#: inc/iterator.php:126
+#: inc/calls.php:97
+#: inc/iterator.php:127
 msgid "Security Breach"
 msgstr ""
 
-#: image-regenerate-select-crop.php:2506
-#: image-regenerate-select-crop.php:2527
-#: image-regenerate-select-crop.php:2547
-#: image-regenerate-select-crop.php:2688
+#: image-regenerate-select-crop.php:2738
+#: image-regenerate-select-crop.php:2759
+#: image-regenerate-select-crop.php:2779
+#: image-regenerate-select-crop.php:2920
 msgid "currently registered"
 msgstr ""
 
-#: image-regenerate-select-crop.php:2547
+#: image-regenerate-select-crop.php:2779
 msgid "not registered anymore"
 msgstr ""
 
-#: image-regenerate-select-crop.php:2572
+#: image-regenerate-select-crop.php:2804
 msgid "never registered"
 msgstr ""
 
-#: image-regenerate-select-crop.php:3526
+#: image-regenerate-select-crop.php:3826
 #: inc/plugin.php:26
 msgid "Plugin URL"
 msgstr ""
 
 #: inc/action.php:70
-#: inc/wp-cli.php:527
+#: inc/wp-cli.php:531
 msgid "was removed"
 msgstr ""
 
 #: inc/action.php:76
-#: inc/wp-cli.php:531
+#: inc/wp-cli.php:535
 msgid "Could not remove"
 msgstr ""
 
 #: inc/action.php:76
-#: inc/wp-cli.php:531
+#: inc/wp-cli.php:535
 msgid "The image is missing or it is the original file."
 msgstr ""
 
@@ -710,205 +712,205 @@ msgstr ""
 msgid "Media Settings"
 msgstr ""
 
-#: inc/admin.php:315
+#: inc/admin.php:317
 msgid "Cleanup all?"
 msgstr ""
 
-#: inc/admin.php:316
+#: inc/admin.php:318
 msgid "Regenerate all?"
 msgstr ""
 
-#: inc/admin.php:317
+#: inc/admin.php:319
 msgid "This operation might take a while, depending on how many images you have."
 msgstr ""
 
-#: inc/admin.php:318
+#: inc/admin.php:320
 msgid "The operation is irreversible!"
 msgstr ""
 
-#: inc/admin.php:319
-#: inc/helper.php:318
-#: inc/helper.php:2085
+#: inc/admin.php:321
+#: inc/helper.php:325
+#: inc/helper.php:2160
 msgid "Resolution"
 msgstr ""
 
-#: inc/admin.php:320
-#: inc/admin.php:1099
-#: inc/helper.php:1326
+#: inc/admin.php:322
+#: inc/admin.php:1101
+#: inc/helper.php:1375
 msgid "Details/Options"
 msgstr ""
 
-#: inc/admin.php:321
-#: inc/helper.php:1326
+#: inc/admin.php:323
+#: inc/helper.php:1375
 msgid "Image Details"
 msgstr ""
 
-#: inc/admin.php:322
+#: inc/admin.php:324
 #: inc/helper.php:250
-#: inc/helper.php:1327
+#: inc/helper.php:1376
 #: inc/parts/admin-sizes-table.php:100
 #: inc/parts/admin-sizes-table.php:193
 msgid "Regenerate"
 msgstr ""
 
-#: inc/admin.php:323
-#: inc/helper.php:1331
+#: inc/admin.php:325
+#: inc/helper.php:1380
 msgid "Raw Cleanup"
 msgstr ""
 
-#: inc/admin.php:324
-#: inc/helper.php:1962
+#: inc/admin.php:326
+#: inc/helper.php:2037
 msgid "Regenerate Log"
 msgstr ""
 
-#: inc/admin.php:325
-#: inc/helper.php:1616
-#: inc/helper.php:1807
+#: inc/admin.php:327
+#: inc/helper.php:1691
+#: inc/helper.php:1882
 msgid "Cleanup Log"
 msgstr ""
 
-#: inc/admin.php:329
+#: inc/admin.php:331
 msgid "This action will remove all images generated for this attachment, except for the original file. Are you sure you want proceed?"
 msgstr ""
 
-#: inc/admin.php:487
+#: inc/admin.php:489
 msgid "Visit and update your settings here whenever you activate a new theme or plugins, so that the image sizes registered/adjusted/removed to be reflected also here, and in this way to assure the optimal behavior for the features provided by this plugin."
 msgstr ""
 
-#: inc/admin.php:487
-#: inc/admin.php:778
+#: inc/admin.php:489
+#: inc/admin.php:780
 msgid "Custom Settings"
 msgstr ""
 
-#: inc/admin.php:487
-#: inc/admin.php:858
+#: inc/admin.php:489
+#: inc/admin.php:860
 msgid "Custom Image Sizes"
 msgstr ""
 
-#: inc/admin.php:620
+#: inc/admin.php:622
 msgid "A huge thanks in advance!"
 msgstr ""
 
 #. Translators: %1$s - donate URL, %2$s - rating.
-#: inc/admin.php:626
+#: inc/admin.php:628
 #, php-format
 msgid "If you find the plugin useful and would like to support my work, please consider making a <a href=\"%1$s\" target=\"_blank\" rel=\"noreferrer\">donation</a>. It would make me very happy if you would leave a %2$s rating."
 msgstr ""
 
 #. Translators: %1$s - title, %2$s - version, %3$s - author.
-#: inc/admin.php:660
+#: inc/admin.php:662
 #, php-format
 msgid "%1$s version %2$s by %3$s"
 msgstr ""
 
-#: inc/admin.php:668
+#: inc/admin.php:670
 msgid "Support"
 msgstr ""
 
-#: inc/admin.php:673
+#: inc/admin.php:675
 msgid "Reviews"
 msgstr ""
 
-#: inc/admin.php:678
+#: inc/admin.php:680
 msgid "Donate"
 msgstr ""
 
 #. Translators: %1$s - social link.
-#: inc/admin.php:682
+#: inc/admin.php:684
 #, php-format
 msgid "Follow me on <a href=\"%1$s\" target=\"_blank\" rel=\"noopener\">LinkedIn</a>"
 msgstr ""
 
-#: inc/admin.php:694
+#: inc/admin.php:696
 msgid "The plugin settings have been updated successfully."
 msgstr ""
 
-#: inc/admin.php:779
+#: inc/admin.php:781
 msgid "You can override the default crop for the medium and large size of the images. Please note that the crop will apply to the designated image size only if it has both width and height defined (as you know, when you set 0 to one of the sizes, the image will be scaled proportionally, hence, the crop cannot be applied)."
 msgstr ""
 
-#: inc/admin.php:785
-#: inc/admin.php:875
+#: inc/admin.php:787
+#: inc/admin.php:877
 msgid "Crop to exact dimensions"
 msgstr ""
 
-#: inc/admin.php:795
+#: inc/admin.php:797
 msgid "Medium size"
 msgstr ""
 
-#: inc/admin.php:805
+#: inc/admin.php:807
 msgid "Medium large size"
 msgstr ""
 
-#: inc/admin.php:815
+#: inc/admin.php:817
 msgid "Large size"
 msgstr ""
 
-#: inc/admin.php:825
+#: inc/admin.php:827
 msgid "Size in meta box"
 msgstr ""
 
-#: inc/admin.php:835
+#: inc/admin.php:837
 msgid "This setting allows you to change the post thumbnail size that is displayed in the meta box."
 msgstr ""
 
-#: inc/admin.php:835
+#: inc/admin.php:837
 msgid "Leave empty if you want to use the default size that is set by WordPress and your theme."
 msgstr ""
 
-#: inc/admin.php:860
+#: inc/admin.php:862
 msgid "If you decided it is absolutely necessary to have new custom image sizes, you can make the setup below and these will be registered programmatically in your application if you configured these correctly (you have to input the size name and at least the width or height)."
 msgstr ""
 
-#: inc/admin.php:861
+#: inc/admin.php:863
 msgid "However, please make sure you only define these below if you are sure this is really necessary, as, any additional image size registered in your application is decreasing the performance on the images upload processing and also creates extra physical files on your hosting."
 msgstr ""
 
-#: inc/admin.php:862
+#: inc/admin.php:864
 msgid "Also, please note that changing the image sizes names or width and height values is not recommended after these were defined and your application started to create images for these specifications."
 msgstr ""
 
-#: inc/admin.php:865
+#: inc/admin.php:867
 msgid "Use this feature wisely."
 msgstr ""
 
-#: inc/admin.php:866
+#: inc/admin.php:868
 msgid "Please consult with a front-end developer before deciding to define more image sizes below (and in general in the application), as most of the times just updating the native image sizes settings and updating the front-end code (the theme) is enough."
 msgstr ""
 
-#: inc/admin.php:872
-#: inc/admin.php:897
-#: inc/admin.php:929
+#: inc/admin.php:874
+#: inc/admin.php:899
+#: inc/admin.php:931
 msgid "Name"
 msgstr ""
 
-#: inc/admin.php:873
-#: inc/admin.php:903
-#: inc/admin.php:934
+#: inc/admin.php:875
+#: inc/admin.php:905
+#: inc/admin.php:936
 msgid "Max Width"
 msgstr ""
 
-#: inc/admin.php:874
-#: inc/admin.php:908
-#: inc/admin.php:939
+#: inc/admin.php:876
+#: inc/admin.php:910
+#: inc/admin.php:941
 msgid "Max Height"
 msgstr ""
 
-#: inc/admin.php:902
+#: inc/admin.php:904
 msgid "(leave empty to remove this image size)"
 msgstr ""
 
-#: inc/admin.php:913
-#: inc/admin.php:944
+#: inc/admin.php:915
+#: inc/admin.php:946
 #: inc/helper.php:225
 #: inc/helper.php:243
 #: inc/helper.php:246
-#: inc/helper.php:256
-#: inc/helper.php:265
+#: inc/helper.php:257
+#: inc/helper.php:266
 msgid "Crop"
 msgstr ""
 
-#: inc/admin.php:932
+#: inc/admin.php:934
 msgid "New image size name"
 msgstr ""
 
@@ -947,54 +949,54 @@ msgid "Analyze the files from your uploads folder (including the orphaned files 
 msgstr ""
 
 #. Translators: %1$s - adon name, %2$s - error message.
-#: inc/adons.php:447
+#: inc/adons.php:449
 #, php-format
 msgid "Image Regenerate & Select Crop - %1$s extension license: %2$s"
 msgstr ""
 
-#: inc/adons.php:452
+#: inc/adons.php:454
 msgid "Manage extensions"
 msgstr ""
 
-#: inc/adons.php:498
+#: inc/adons.php:500
 msgid "Disabled"
 msgstr ""
 
-#: inc/adons.php:503
+#: inc/adons.php:505
 msgid "Enabled"
 msgstr ""
 
-#: inc/adons.php:538
+#: inc/adons.php:540
 msgid "License Key"
 msgstr ""
 
-#: inc/adons.php:539
+#: inc/adons.php:541
 msgid "Validate"
 msgstr ""
 
-#: inc/adons.php:555
+#: inc/adons.php:557
 msgid "Reset license key"
 msgstr ""
 
-#: inc/adons.php:587
+#: inc/adons.php:589
 msgid "Free"
 msgstr ""
 
 #. Translators: %1$s - adon price.
-#: inc/adons.php:591
+#: inc/adons.php:593
 #, php-format
 msgid "&euro; %1$s / year"
 msgstr ""
 
-#: inc/adons.php:680
+#: inc/adons.php:682
 msgid "See the available extensions compatible with the installed plugin version."
 msgstr ""
 
-#: inc/adons.php:680
+#: inc/adons.php:682
 msgid "You can activate and deactivate these at any time."
 msgstr ""
 
-#: inc/adons.php:693
+#: inc/adons.php:695
 msgid "No extension available at the moment."
 msgstr ""
 
@@ -1024,7 +1026,7 @@ msgid "If you want to cancel the remaining execution and unshedule the task, cli
 msgstr ""
 
 #: inc/cron.php:140
-#: inc/iterator.php:189
+#: inc/iterator.php:190
 #: inc/parts/admin-cron.php:42
 msgid "Cancel"
 msgstr ""
@@ -1053,7 +1055,7 @@ msgstr ""
 
 #. Translators: %1$s - total.
 #: inc/cron.php:464
-#: inc/helper.php:2005
+#: inc/helper.php:2080
 #, php-format
 msgid "Items remaining to regenerate: %1$s."
 msgstr ""
@@ -1061,8 +1063,8 @@ msgstr ""
 #. Translators: %1$s - total.
 #: inc/cron.php:478
 #: inc/cron.php:492
-#: inc/helper.php:1658
-#: inc/helper.php:1848
+#: inc/helper.php:1733
+#: inc/helper.php:1923
 #, php-format
 msgid "Items remaining to cleanup: %1$s."
 msgstr ""
@@ -1112,227 +1114,245 @@ msgid "Here are some details about your current instance and the services versio
 msgstr ""
 
 #: inc/helper.php:227
-#: inc/helper.php:258
-#: inc/helper.php:267
+#: inc/helper.php:259
+#: inc/helper.php:268
 msgid "Scale"
 msgstr ""
 
 #: inc/helper.php:238
-#: inc/helper.php:2073
+#: inc/helper.php:2148
 msgid "not found"
 msgstr ""
 
-#: inc/helper.php:252
-msgid "Custom quality"
+#: inc/helper.php:253
+#: inc/parts/admin-sizes-table.php:80
+#: inc/parts/admin-sizes-table.php:155
+msgid "Quality"
 msgstr ""
 
-#: inc/helper.php:261
+#: inc/helper.php:253
+msgid "(default/custom)"
+msgstr ""
+
+#: inc/helper.php:262
 msgid "must upscale to generate the expected size"
 msgstr ""
 
-#: inc/helper.php:270
+#: inc/helper.php:271
 msgid "The width and height of the original image are smaller than the requested image size."
 msgstr ""
 
-#: inc/helper.php:288
-#: inc/helper.php:1074
+#: inc/helper.php:289
+#: inc/helper.php:1072
 msgid "Cleanup the metadata"
 msgstr ""
 
-#: inc/helper.php:290
+#: inc/helper.php:291
 msgid "This image size shares the same file as the full size (the original image) and it cannot be altered."
 msgstr ""
 
-#: inc/helper.php:293
-#: inc/helper.php:1075
+#: inc/helper.php:294
+#: inc/helper.php:1073
 msgid "Delete"
 msgstr ""
 
-#: inc/helper.php:310
-#: inc/helper.php:2078
+#: inc/helper.php:317
+#: inc/helper.php:2153
 msgid "Info"
 msgstr ""
 
-#: inc/helper.php:332
-msgid "Default quality"
-msgstr ""
-
-#: inc/helper.php:632
+#: inc/helper.php:630
 msgid "Skipping the regeneration of this file, the file already exists (as per settings)."
 msgstr ""
 
-#: inc/helper.php:908
-#: inc/helper.php:924
-#: inc/helper.php:1300
-#: inc/helper.php:1774
-#: inc/helper.php:1928
-#: inc/helper.php:2112
+#: inc/helper.php:906
+#: inc/helper.php:922
+#: inc/helper.php:1349
+#: inc/helper.php:1849
+#: inc/helper.php:2003
+#: inc/helper.php:2187
 msgid "Something went wrong!"
 msgstr ""
 
-#: inc/helper.php:951
-#: inc/helper.php:1305
-#: inc/helper.php:1766
-#: inc/helper.php:1920
-#: inc/helper.php:2105
+#: inc/helper.php:949
+#: inc/helper.php:1354
+#: inc/helper.php:1841
+#: inc/helper.php:1995
+#: inc/helper.php:2180
 msgid "Done!"
 msgstr ""
 
-#: inc/helper.php:1051
+#: inc/helper.php:1049
 msgid "You can see below some additional information about the files generated, recorded in the database, also files left behind from image sizes that are no longer registered in your site, or other image processing (but not linked in the database anymore, hence, probably no used anymore)."
 msgstr ""
 
-#: inc/helper.php:1055
+#: inc/helper.php:1053
 msgid "Nothing available."
 msgstr ""
 
-#: inc/helper.php:1060
+#: inc/helper.php:1058
 msgid "Status"
 msgstr ""
 
-#: inc/helper.php:1061
-#: inc/helper.php:1251
+#: inc/helper.php:1059
+#: inc/helper.php:1300
 msgid "Sub-size info"
 msgstr ""
 
-#: inc/helper.php:1070
-#: inc/helper.php:1169
-#: inc/helper.php:1278
+#: inc/helper.php:1068
+#: inc/helper.php:1167
+#: inc/helper.php:1327
 msgid "The file is missing!"
 msgstr ""
 
-#: inc/helper.php:1235
+#: inc/helper.php:1224
+msgid "The sizes that the rules set for the featured images apply to this image."
+msgstr ""
+
+#: inc/helper.php:1224
+msgid "Featured image"
+msgstr ""
+
+#. translators: %d: number of posts.
+#: inc/helper.php:1238
+#, php-format
+msgid "of %d post"
+msgid_plural "of %d posts"
+msgstr[0] ""
+msgstr[1] ""
+
+#: inc/helper.php:1284
 msgid "Image Details & Options"
 msgstr ""
 
-#: inc/helper.php:1244
+#: inc/helper.php:1293
 msgid "The original image"
 msgstr ""
 
-#: inc/helper.php:1246
+#: inc/helper.php:1295
 msgid "file size"
 msgstr ""
 
-#: inc/helper.php:1252
+#: inc/helper.php:1301
 msgid "Actions"
 msgstr ""
 
 #. Translators: %s - pixels size.
-#: inc/helper.php:1413
+#: inc/helper.php:1462
 #, php-format
 msgid "<b>scale</b> to max width of <b>%s</b>px"
 msgstr ""
 
 #. Translators: %s - pixels size.
-#: inc/helper.php:1416
+#: inc/helper.php:1465
 #, php-format
 msgid "<b>scale</b> to max height of <b>%s</b>px"
 msgstr ""
 
 #. Translators: %1$s - width pixels size, %2$s - height pixels size.
-#: inc/helper.php:1419
+#: inc/helper.php:1468
 #, php-format
 msgid "<b>crop</b> of <b>%1$s</b>x<b>%2$s</b>px"
 msgstr ""
 
 #. Translators: %1$s - width pixels size, %2$s - height pixels size.
-#: inc/helper.php:1422
+#: inc/helper.php:1471
 #, php-format
 msgid "<b>scale</b> to max width of <b>%1$s</b>px or max height of <b>%2$s</b>px"
 msgstr ""
 
-#: inc/helper.php:1445
+#: inc/helper.php:1494
 msgid "Click to generate a crop of the image from this position"
 msgstr ""
 
-#: inc/helper.php:1462
+#: inc/helper.php:1511
 msgid "Default crop position from settings"
 msgstr ""
 
-#: inc/helper.php:1633
-#: inc/helper.php:1824
-#: inc/helper.php:1979
+#: inc/helper.php:1708
+#: inc/helper.php:1899
+#: inc/helper.php:2054
 msgid "Finishing up"
 msgstr ""
 
-#: inc/helper.php:1694
+#: inc/helper.php:1769
 msgid "The cleanup for this file will be skipped (it is the original file)."
 msgstr ""
 
-#: inc/helper.php:1704
+#: inc/helper.php:1779
 msgid "The cleanup for this file will be skipped (the size is registered)."
 msgstr ""
 
-#: inc/helper.php:1729
-#: inc/helper.php:1741
-#: inc/helper.php:1895
+#: inc/helper.php:1804
+#: inc/helper.php:1816
+#: inc/helper.php:1970
 msgid "has been deleted"
 msgstr ""
 
-#: inc/helper.php:1736
+#: inc/helper.php:1811
 msgid "could not be deleted"
 msgstr ""
 
 #. Translators: %1$s - id.
-#: inc/helper.php:1750
-#: inc/wp-cli.php:538
-#: inc/wp-cli.php:543
+#: inc/helper.php:1825
+#: inc/wp-cli.php:542
+#: inc/wp-cli.php:547
 #, php-format
 msgid "No cleanup necessary for %1$s"
 msgstr ""
 
-#: inc/helper.php:1874
+#: inc/helper.php:1949
 msgid "could not be found"
 msgstr ""
 
-#: inc/helper.php:1889
+#: inc/helper.php:1964
 msgid "could not be deleted (it is the original file)"
 msgstr ""
 
-#: inc/helper.php:2030
+#: inc/helper.php:2105
 msgid "The regeneration of this file will be skipped (as per settings)."
 msgstr ""
 
-#: inc/helper.php:2036
-#: inc/helper.php:2052
+#: inc/helper.php:2111
+#: inc/helper.php:2127
 msgid "Could not be generated, the original is too small."
 msgstr ""
 
-#: inc/helper.php:2044
+#: inc/helper.php:2119
 msgid "The file was regenerated."
 msgstr ""
 
-#: inc/helper.php:2050
+#: inc/helper.php:2125
 msgid "Could not be generated, the original file is missing."
 msgstr ""
 
 #. Translators: %1$d - count products, %2$d - total.
-#: inc/helper.php:2325
+#: inc/helper.php:2400
 #, php-format
 msgid "%1$d items assessed of %2$d."
 msgstr ""
 
-#: inc/helper.php:2375
-#: inc/helper.php:2378
+#: inc/helper.php:2450
+#: inc/helper.php:2453
 #: inc/parts/admin-sizes-table.php:96
 #: inc/parts/admin-sizes-table.php:190
 msgid "Cleanup"
 msgstr ""
 
-#: inc/helper.php:2426
-#: inc/iterator.php:184
+#: inc/helper.php:2501
+#: inc/iterator.php:185
 msgid "Resume"
 msgstr ""
 
-#: inc/helper.php:2434
+#: inc/helper.php:2509
 msgid "Regenerate All"
 msgstr ""
 
-#: inc/helper.php:2450
+#: inc/helper.php:2525
 msgid "Cleanup Unused"
 msgstr ""
 
-#: inc/helper.php:2451
+#: inc/helper.php:2526
 msgid "Cleanup Raw"
 msgstr ""
 
@@ -1340,15 +1360,15 @@ msgstr ""
 msgid "Button"
 msgstr ""
 
-#: inc/iterator.php:174
+#: inc/iterator.php:175
 msgid "Start"
 msgstr ""
 
-#: inc/iterator.php:179
+#: inc/iterator.php:180
 msgid "Stop"
 msgstr ""
 
-#: inc/iterator.php:194
+#: inc/iterator.php:195
 msgid "Finish"
 msgstr ""
 
@@ -1585,31 +1605,35 @@ msgstr ""
 msgid "turn off the WooCommerce background thumbnails regenerate"
 msgstr ""
 
-#: inc/parts/admin-general.php:57
+#: inc/parts/admin-general.php:52
+msgid "This option turns off the WooCommerce regeneration of the product images: the one that runs in the background (when the WooCommerce image settings change) and the one that runs on the fly, when a product image size (thumbnail, single, gallery thumbnail) is requested and its file is missing. The image sizes remain under the control of this plugin."
+msgstr ""
+
+#: inc/parts/admin-general.php:59
 msgid "sync ignored image sizes with EWWW Image Optimizer plugin"
 msgstr ""
 
-#: inc/parts/admin-general.php:60
+#: inc/parts/admin-general.php:62
 msgid "This option allows you to sync <em>disable creation</em> image sizes from <b>EWWW Image Optimizer</b> plugin with the <em>global ignore</em> image sizes from <b>Image Regenerate & Select Crop</b>. In this way, when you update the settings in one of the plugins, the settings will be synced in the other plugin."
 msgstr ""
 
-#: inc/parts/admin-general.php:66
+#: inc/parts/admin-general.php:68
 msgid "bulk regenerate/cleanup execution starts from the most recent files"
 msgstr ""
 
-#: inc/parts/admin-general.php:69
+#: inc/parts/admin-general.php:71
 msgid "This option allows you to run the bulk cleanup and bulk regenerate actions starting from the most recent files you have in the media library until the most old image is found. This is useful if you know when you can pause/stop the bulk actions, for example when you already run the bulk actions for older files and you only need to run this for more recent uploads.<hr>By default, the bulk actions will run from the oldest to the newest files."
 msgstr ""
 
-#: inc/parts/admin-general.php:74
+#: inc/parts/admin-general.php:76
 msgid "do not cleanup the settings after the plugin is deactivated"
 msgstr ""
 
-#: inc/parts/admin-general.php:80
+#: inc/parts/admin-general.php:82
 msgid "turn on the custom debug log for monitoring the events execution"
 msgstr ""
 
-#: inc/parts/admin-general.php:86
+#: inc/parts/admin-general.php:88
 msgid "filter and expose the image sizes available for the attachment display settings in the media dialog (any registered available size, even when there is no explicit filter applied)"
 msgstr ""
 
@@ -1853,11 +1877,6 @@ msgstr ""
 msgid "name, scale/crop, dimension"
 msgstr ""
 
-#: inc/parts/admin-sizes-table.php:80
-#: inc/parts/admin-sizes-table.php:155
-msgid "Quality"
-msgstr ""
-
 #: inc/parts/admin-sizes-table.php:81
 msgid "file compression"
 msgstr ""
@@ -1955,28 +1974,28 @@ msgstr ""
 msgid "Please specify the site id (1 if not multisite)."
 msgstr ""
 
-#: inc/wp-cli.php:282
+#: inc/wp-cli.php:286
 msgid "Could not generate, the original is too small."
 msgstr ""
 
-#: inc/wp-cli.php:287
+#: inc/wp-cli.php:291
 msgid "Could not generate, the original file is missing."
 msgstr ""
 
-#: inc/wp-cli.php:703
-#: inc/wp-cli.php:774
+#: inc/wp-cli.php:707
+#: inc/wp-cli.php:778
 msgid "Permalinks refresh"
 msgstr ""
 
-#: inc/wp-cli.php:705
-#: inc/wp-cli.php:776
+#: inc/wp-cli.php:709
+#: inc/wp-cli.php:780
 msgid "Cache refresh"
 msgstr ""
 
-#: inc/wp-cli.php:752
+#: inc/wp-cli.php:756
 msgid "Rename files for attachment"
 msgstr ""
 
-#: inc/wp-cli.php:759
+#: inc/wp-cli.php:763
 msgid "Find and replace database content for attachment files"
 msgstr ""

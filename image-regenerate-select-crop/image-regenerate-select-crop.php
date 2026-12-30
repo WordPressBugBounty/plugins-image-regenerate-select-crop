@@ -1,15 +1,17 @@
 <?php
 /**
- * Plugin Name: Image Regenerate & Select Crop
- * Plugin URI:  https://iuliacazan.ro/image-regenerate-select-crop/
- * Description: Regenerate and crop the images, see details and use additional actions for image sizes and generated sub-sizes, clean up, placeholders, custom rules, register new image sizes, crop medium settings, WP-CLI commands, optimize images.
- * Text Domain: sirsc
- * Domain Path: /langs
- * Version:     9.0.3
- * Author:      Iulia Cazan
- * Author URI:  https://profiles.wordpress.org/iulia-cazan
- * Donate link: https://www.paypal.com/cgi-bin/webscr?cmd=_s-xclick&hosted_button_id=JJA37EHZXWUTJ
- * License:     GPL2
+ * Plugin Name:       Image Regenerate & Select Crop
+ * Plugin URI:        https://iuliacazan.ro/image-regenerate-select-crop/
+ * Description:       Regenerate and crop the images, see details and use additional actions for image sizes and generated sub-sizes, clean up, placeholders, custom rules, register new image sizes, crop medium settings, WP-CLI commands, optimize images.
+ * Text Domain:       sirsc
+ * Domain Path:       /langs
+ * Version:           9.0.4
+ * Requires at least: 5.3
+ * Requires PHP:      7.4
+ * Author:            Iulia Cazan
+ * Author URI:        https://profiles.wordpress.org/iulia-cazan
+ * Donate link:       https://www.paypal.com/cgi-bin/webscr?cmd=_s-xclick&hosted_button_id=JJA37EHZXWUTJ
+ * License:           GPL2
  *
  * @package ic-devops
  *
@@ -34,8 +36,8 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'SIRSC_VER', 9.03 );
-define( 'SIRSC_VER_TEXT', '9.0.3' );
+define( 'SIRSC_VER', 9.04 );
+define( 'SIRSC_VER_TEXT', '9.0.4' );
 define( 'SIRSC_FILE', __FILE__ );
 define( 'SIRSC_DIR', \plugin_dir_path( __FILE__ ) );
 define( 'SIRSC_URL', \plugin_dir_url( __FILE__ ) );
@@ -67,7 +69,7 @@ require_once SIRSC_DIR . 'inc/wp-cli.php';
 class SIRSC_Image_Regenerate_Select_Crop {
 	const BULK_PROCESS_DELAY = 800;
 	const BULK_CLEANUP_ITEMS = 20;
-	const DEFAULT_QUALITY    = 90; // This should not be changed, it's the core default value.
+	const DEFAULT_QUALITY    = 82; // The core default JPEG quality (WP_Image_Editor::$default_quality, 86 for WebP is handled apart).
 
 	/**
 	 * Class instance.
@@ -196,6 +198,13 @@ class SIRSC_Image_Regenerate_Select_Crop {
 	public static $subsizes_info = [];
 
 	/**
+	 * The attachment ID that the settings were last loaded for (see load_settings_for_post_id()).
+	 *
+	 * @var int
+	 */
+	public static $settings_loaded_for = -1;
+
+	/**
 	 * Executed action is on demand.
 	 *
 	 * @var bool
@@ -262,7 +271,6 @@ class SIRSC_Image_Regenerate_Select_Crop {
 				add_action( 'init', [ $called, 'register_image_button' ] );
 			}
 
-			add_action( 'wp_ajax_sirsc_show_actions_result', [ $called, 'show_actions_result' ] );
 			add_action( 'init', [ $called, 'init_crop_positions' ] );
 			add_action( 'sirsc_action_after_image_delete', [ $called, 'refresh_extra_info_footer' ] );
 			add_filter( 'admin_post_thumbnail_size', [ $called, 'admin_featured_size' ], 60, 3 );
@@ -272,9 +280,7 @@ class SIRSC_Image_Regenerate_Select_Crop {
 		// Accept the attachment ID as a 3rd arg (available since WP 5.3) so that
 		// filter_some_more_based_on_metadata can skip the WP_Query on modern WP.
 		add_filter( 'intermediate_image_sizes_advanced', [ $called, 'filter_ignore_global_image_sizes' ], 0, 3 );
-		add_filter( 'wp_generate_attachment_metadata', [ $called, 'wp_generate_attachment_metadata' ], 1, 2 );
-		add_action( 'added_post_meta', [ $called, 'maybe_generate_featured_image_sizes' ], 20, 4 );
-		add_action( 'updated_post_meta', [ $called, 'maybe_generate_featured_image_sizes' ], 20, 4 );
+		add_filter( 'wp_generate_attachment_metadata', [ $called, 'wp_generate_attachment_metadata' ], 1, 3 );
 		if ( self::$wp_ver < 5.3 ) {
 			// On WP 5.3+, wp_create_image_subsizes saves metadata after each individual
 			// subsize, so added_post_meta fires mid-generation. For 5.3+ the missing-sizes
@@ -435,6 +441,15 @@ class SIRSC_Image_Regenerate_Select_Crop {
 		}
 
 		$sizes = self::filter_some_more_based_on_metadata( $sizes, $metadata, (int) $attachment_id );
+
+		// Core crops from the center, unless the size has a crop position: set the default one saved in the settings, so the files made by
+		// core (upload, replace image, wp_generate_attachment_metadata) have the same crop as the ones made by the plugin.
+		foreach ( $sizes as $name => $info ) {
+			if ( is_array( $info ) && ! empty( $info['crop'] ) && ! empty( self::$settings['default_crop'][ $name ] ) ) {
+				$sizes[ $name ]['crop'] = \SIRSC\Helper\crop_string_to_array( self::$settings['default_crop'][ $name ] );
+			}
+		}
+
 		return $sizes;
 	}
 
@@ -563,8 +578,22 @@ class SIRSC_Image_Regenerate_Select_Crop {
 		static $all_sizes_cache = null;
 		if ( null === $all_sizes_cache ) {
 			$sizes = [];
+
+			// WooCommerce narrows the list of the intermediate sizes while it generates one of its own sizes. This
+			// list is cached for the whole request, so it must not be built from that temporary list (otherwise the
+			// other sizes look unregistered until the end of the request).
+			$wc_narrow = [ 'WC_Regenerate_Images', 'adjust_intermediate_image_sizes' ];
+			$wc_prio   = has_filter( 'intermediate_image_sizes', $wc_narrow );
+			if ( false !== $wc_prio ) {
+				remove_filter( 'intermediate_image_sizes', $wc_narrow, $wc_prio );
+			}
+			$registered = get_intermediate_image_sizes();
+			if ( false !== $wc_prio ) {
+				add_filter( 'intermediate_image_sizes', $wc_narrow, $wc_prio );
+			}
+
 			// Create the full array with sizes and crop info.
-			foreach ( get_intermediate_image_sizes() as $_size ) {
+			foreach ( $registered as $_size ) {
 				if ( in_array( $_size, self::$wp_native_sizes, true ) ) {
 					$sizes[ $_size ]['width']  = get_option( $_size . '_size_w' );
 					$sizes[ $_size ]['height'] = get_option( $_size . '_size_h' );
@@ -604,7 +633,11 @@ class SIRSC_Image_Regenerate_Select_Crop {
 	 */
 	public static function get_all_image_sizes_plugin( $size = '', $strict = false ) {
 		$sizes = self::get_all_image_sizes( $size );
-		$init  = $sizes;
+		if ( ! is_array( $sizes ) ) {
+			// The requested size is not registered (e.g. a size that was removed but still used in some settings).
+			$sizes = [];
+		}
+		$init = $sizes;
 		if ( ! empty( self::$settings['exclude'] ) ) {
 			$new_sizes = [];
 			foreach ( $sizes as $k => $si ) {
@@ -749,7 +782,7 @@ class SIRSC_Image_Regenerate_Select_Crop {
 					$monitor['error'][ $id ] = $monitor['schedule'][ $id ] . ' ' . trim( $message . ' ' . $error['message'] );
 				}
 
-				update_option( 'sirsc_monitor_errors', $monitor );
+				update_option( 'sirsc_monitor_errors', $monitor, false );
 			}
 		}
 		return $message;
@@ -1309,13 +1342,18 @@ class SIRSC_Image_Regenerate_Select_Crop {
 	 * @param int $post_id The post ID.
 	 */
 	public static function load_settings_for_post_id( $post_id = 0 ) {
-		static $loaded_for = -1;
-		if ( $post_id > 0 && (int) $post_id === $loaded_for ) {
+		if ( $post_id > 0 && (int) $post_id === self::$settings_loaded_for ) {
 			return;
 		}
 		if ( $post_id > 0 ) {
-			$loaded_for = (int) $post_id;
+			self::$settings_loaded_for = (int) $post_id;
 		}
+
+		// Start from the global settings: the rules that were applied for the previous attachment (restricted sizes, the sizes added to the
+		// ignore list, the forced original) must not carry over, e.g. when a command or a bulk action goes through many attachments.
+		self::$settings      = [];
+		self::$subsizes_info = [];
+		self::get_post_type_settings( '' );
 
 		$post = get_post( $post_id );
 		if ( ! empty( $post->post_parent ) ) {
@@ -1381,6 +1419,100 @@ class SIRSC_Image_Regenerate_Select_Crop {
 	}
 
 	/**
+	 * Get the posts that use an attachment as featured image (cached per request).
+	 *
+	 * @param  int  $attachment_id Attachment ID.
+	 * @param  bool $reset         Reset the cached value.
+	 * @return array
+	 */
+	public static function get_posts_featuring_attachment( $attachment_id = 0, $reset = false ) {
+		$info = self::get_featuring_info( $attachment_id, $reset );
+		return $info['ids'];
+	}
+
+	/**
+	 * Get the featured usage info of an attachment: the latest posts (max 20) and the total number of posts.
+	 *
+	 * The `meta_value` column is not indexed, so a lookup scans all the `_thumbnail_id` rows. To keep the listings fast, one
+	 * grouped query resolves all the attachments of the current admin list page at once (cached per request).
+	 *
+	 * @param  int  $attachment_id Attachment ID.
+	 * @param  bool $reset         Reset the cached value.
+	 * @return array
+	 */
+	public static function get_featuring_info( $attachment_id = 0, $reset = false ) {
+		global $wpdb, $wp_query;
+		static $cache = [];
+
+		$attachment_id = (int) $attachment_id;
+		if ( $reset ) {
+			unset( $cache[ $attachment_id ] );
+		}
+
+		if ( ! isset( $cache[ $attachment_id ] ) ) {
+			$batch = [ $attachment_id ];
+			if ( is_admin() && ! empty( $wp_query->posts ) && is_array( $wp_query->posts ) ) {
+				// The attachments displayed in the current list page.
+				$page_ids = array_map( 'intval', wp_list_pluck( $wp_query->posts, 'ID' ) );
+				if ( in_array( $attachment_id, $page_ids, true ) ) {
+					$batch = array_unique( array_merge( $batch, array_filter( $page_ids, function ( $i ) use ( $cache ) { // phpcs:ignore
+						return ! isset( $cache[ $i ] );
+					} ) ) );
+				}
+			}
+
+			foreach ( $batch as $bid ) {
+				$cache[ $bid ] = [
+					'ids'   => [],
+					'total' => 0,
+				];
+			}
+
+			$holders = implode( ',', array_fill( 0, count( $batch ), '%s' ) );
+			$rows    = $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+				$wpdb->prepare( "SELECT meta_value AS aid, COUNT(*) AS total, SUBSTRING_INDEX( GROUP_CONCAT( post_id ORDER BY post_id DESC ), ',', 20 ) AS ids FROM {$wpdb->postmeta} WHERE meta_key = '_thumbnail_id' AND meta_value IN ( {$holders} ) GROUP BY meta_value", $batch ) // phpcs:ignore WordPress.DB.PreparedSQL, WordPress.DB.PreparedSQLPlaceholders -- the placeholders list is built from the number of batch IDs.
+			);
+			foreach ( (array) $rows as $row ) {
+				$cache[ (int) $row->aid ] = [
+					'ids'   => array_map( 'intval', explode( ',', (string) $row->ids ) ),
+					'total' => (int) $row->total,
+				];
+			}
+		}
+
+		return $cache[ $attachment_id ];
+	}
+
+	/**
+	 * Check if a rule that sets sizes for the featured images matches a post that has the featured image.
+	 *
+	 * @param  array $val     Rule details.
+	 * @param  int   $post_id The post that uses the image as featured.
+	 * @return bool
+	 */
+	public static function featured_rule_matches_post( $val, $post_id ) {
+		$value = explode( ',', str_replace( ' ', '', (string) $val['value'] ) );
+		switch ( $val['type'] ) {
+			case 'ID':
+				return in_array( (int) $post_id, array_map( 'intval', $value ), true );
+			case 'post_parent':
+				return in_array( (int) wp_get_post_parent_id( $post_id ), array_map( 'intval', $value ), true );
+			case 'post_type':
+				return in_array( get_post_type( $post_id ), $value, true );
+			case 'post_format':
+				return in_array( get_post_format( $post_id ), $value, true );
+			case 'post_tag':
+				return has_tag( $value, $post_id );
+			case 'category':
+				return has_term( $value, 'category', $post_id );
+			case 'unattached':
+				return false;
+			default:
+				return ! empty( $val['type'] ) && taxonomy_exists( $val['type'] ) && has_term( $value, $val['type'], $post_id );
+		}
+	}
+
+	/**
 	 * Log the rule that matched for processing an attachment.
 	 *
 	 * @param int   $id          Attachment ID.
@@ -1423,6 +1555,17 @@ class SIRSC_Image_Regenerate_Select_Crop {
 			$val_array    = [];
 			if ( isset( $val['value'] ) && in_array( $val['type'], [ 'ID', 'post_parent' ], true ) ) {
 				$val_array = array_map( 'intval', explode( ',', $val['value'] ) );
+			}
+
+			if ( ! empty( $val['forfeatured'] ) && ! empty( $id ) ) {
+				// The image can be the featured image of a post that is not its parent (e.g. reused from the library).
+				foreach ( self::get_posts_featuring_attachment( $id ) as $featuring_id ) {
+					if ( self::featured_rule_matches_post( $val, $featuring_id ) ) {
+						self::log_the_matched_rule( $id, $val, true );
+						self::$settings = self::custom_rule_to_settings_rules( self::$settings, $val, true );
+						return;
+					}
+				}
 			}
 
 			switch ( $val['type'] ) {
@@ -1654,7 +1797,7 @@ class SIRSC_Image_Regenerate_Select_Crop {
 			$monitor['schedule'][ $id ] = $message;
 		}
 		$monitor['initiator'] = $initiator;
-		update_option( 'sirsc_monitor_errors', $monitor );
+		update_option( 'sirsc_monitor_errors', $monitor, false );
 	}
 
 	/**
@@ -1752,15 +1895,89 @@ class SIRSC_Image_Regenerate_Select_Crop {
 					} elseif ( true === $force ) {
 						$execute = true;
 					}
-				} elseif ( ( 0 === $w && $cih <= $h )
-					|| ( 0 === $h && $ciw <= $w )
-					|| ( 0 !== $w && 0 !== $h && $ciw <= $w && $cih <= $h ) ) {
+				} elseif ( true === $force ) {
+					$execute = true;
+				} elseif ( ( 0 === $w && $cih < $h - 1 )
+					|| ( 0 === $h && $ciw < $w - 1 )
+					|| ( 0 !== $w && 0 !== $h && $ciw < $w - 1 && $cih < $h - 1 ) ) {
+					// The existing file does not reach the expected size (a file that reaches it, with 1px of rounding
+					// tolerance, like the ones generated by core or by the browser, is kept unless the regeneration is forced).
 					$execute = true;
 				}
 			}
 		}
 
+		if ( false === $execute && ! empty( $file ) ) {
+			// A correct existing file (e.g. made by core or by the browser, at the core default quality) is not kept when the settings
+			// ask for another JPEG quality for this size.
+			$info    = self::get_subsizes_info( $sname );
+			$wanted  = ! empty( $info['quality'] ) ? (int) $info['quality'] : 0;
+			$current = $wanted > 0 ? self::estimate_jpeg_quality( $file ) : 0;
+			if ( $current > 0 && abs( $current - $wanted ) > 1 ) {
+				$execute = true;
+			}
+		}
+
 		return $execute;
+	}
+
+	/**
+	 * Estimate the quality of a JPEG file from its luminance quantization table (IJG scaling), 0 when it is not a JPEG.
+	 *
+	 * @param  string $file The file path.
+	 * @return int
+	 */
+	public static function estimate_jpeg_quality( $file ) {
+		static $cache = [];
+		$key          = $file . '|' . (int) @filemtime( $file ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+		if ( isset( $cache[ $key ] ) ) {
+			return $cache[ $key ];
+		}
+
+		$quality = 0;
+		$head    = (string) @file_get_contents( $file, false, null, 0, 4096 ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+		$len     = strlen( $head );
+		if ( $len > 4 && "\xFF\xD8" === substr( $head, 0, 2 ) ) {
+			$o   = 2;
+			$sum = 0;
+			while ( $o + 4 < $len && "\xFF" === $head[ $o ] ) {
+				$marker = ord( $head[ $o + 1 ] );
+				$seglen = unpack( 'n', substr( $head, $o + 2, 2 ) )[1];
+				if ( 0xDA === $marker ) {
+					break;
+				}
+				if ( 0xDB === $marker ) {
+					$pq = ord( $head[ $o + 4 ] );
+					if ( 0 === ( $pq & 15 ) ) {
+						$wide = ( $pq >> 4 ) > 0;
+						for ( $i = 0; $i < 64; $i++ ) {
+							$sum += $wide ? unpack( 'n', substr( $head, $o + 5 + $i * 2, 2 ) )[1] : ord( $head[ $o + 5 + $i ] );
+						}
+						break;
+					}
+				}
+				$o += 2 + $seglen;
+			}
+
+			if ( $sum > 0 ) {
+				$base = [ 16, 11, 10, 16, 24, 40, 51, 61, 12, 12, 14, 19, 26, 58, 60, 55, 14, 13, 16, 24, 40, 57, 69, 56, 14, 17, 22, 29, 51, 87, 80, 62, 18, 22, 37, 56, 68, 109, 103, 77, 24, 35, 55, 64, 81, 104, 113, 92, 49, 64, 78, 87, 103, 121, 120, 101, 72, 92, 95, 98, 112, 100, 103, 99 ];
+				$best = PHP_INT_MAX;
+				for ( $q = 1; $q <= 100; $q++ ) {
+					$scale = $q < 50 ? 5000 / $q : 200 - 2 * $q;
+					$total = 0;
+					foreach ( $base as $b ) {
+						$total += max( 1, min( 255, (int) floor( ( $b * $scale + 50 ) / 100 ) ) );
+					}
+					if ( abs( $total - $sum ) < $best ) {
+						$best    = abs( $total - $sum );
+						$quality = $q;
+					}
+				}
+			}
+		}
+
+		$cache[ $key ] = $quality;
+		return $quality;
 	}
 
 	/**
@@ -1795,7 +2012,7 @@ class SIRSC_Image_Regenerate_Select_Crop {
 			return;
 		}
 
-		$mimetype = get_post_mime_type( $id );
+		$mimetype = (string) get_post_mime_type( $id );
 		if ( substr_count( $mimetype, 'svg' ) ) {
 			// Fail-fast, SVGs have no image sizes.
 			return;
@@ -1959,7 +2176,12 @@ class SIRSC_Image_Regenerate_Select_Crop {
 		// Make the image.
 		self::load_settings_for_post_id( $id );
 		$size_info = self::get_all_image_sizes_plugin( $size_name );
-		$saved     = self::image_editor( $id, $file, $size_name, $size_info, $small_crop, 0, true );
+		if ( empty( $size_info ) ) {
+			// Fail-fast, the size is not registered (it could have been removed since the setting was saved).
+			return false;
+		}
+
+		$saved = self::image_editor( $id, $file, $size_name, $size_info, $small_crop, 0, true );
 
 		// Maybe rename the full size with the original.
 		$info     = self::assess_rename_original( $id );
@@ -2152,7 +2374,7 @@ class SIRSC_Image_Regenerate_Select_Crop {
 		}
 
 		$filetype  = wp_check_filetype( $file );
-		$mime_type = $filetype['type'];
+		$mime_type = (string) $filetype['type'];
 
 		if ( ! substr_count( $mime_type, 'image/' ) ) {
 			// This is not image, not processing the file.
@@ -2195,7 +2417,7 @@ class SIRSC_Image_Regenerate_Select_Crop {
 		} else {
 			$estimated = wp_constrain_dimensions( $image_size[0] ?? 0, $image_size[1] ?? 0, $info['width'] ?? 0, $info['height'] ?? 0 );
 
-			$predict = \SIRSC\Editor\predict_subsize( $name, $image_size[0], $image_size[1] );
+			$predict = \SIRSC\Editor\predict_subsize( $name, $image_size[0] ?? 0, $image_size[1] ?? 0 );
 			if ( ! empty( $predict['upscale'] ) ) {
 				$estimated[0] = $predict['upscale']['width'];
 				$estimated[1] = $predict['upscale']['height'];
@@ -2253,7 +2475,7 @@ class SIRSC_Image_Regenerate_Select_Crop {
 			}
 		}
 
-		return \SIRSC\Editor\process_subsize_for_file( $id, $name, $image_size[0], $image_size[1], $small_crop, $force_quality );
+		return \SIRSC\Editor\process_subsize_for_file( $id, $name, $image_size[0] ?? 0, $image_size[1] ?? 0, $small_crop, $force_quality );
 	}
 
 	/**
@@ -2930,15 +3152,44 @@ class SIRSC_Image_Regenerate_Select_Crop {
 	}
 
 	/**
+	 * Is this the creation of an upload whose sub-sizes are generated in the browser (client-side media processing,
+	 * WordPress 7.1+)? In this case core empties the server-side sub-sizes list for the request, then the browser
+	 * sideloads the generated files and finalizes the attachment.
+	 *
+	 * @return bool
+	 */
+	public static function is_client_side_upload_request(): bool {
+		return defined( 'REST_REQUEST' ) && REST_REQUEST
+			&& function_exists( 'wp_is_client_side_media_processing_enabled' )
+			&& wp_is_client_side_media_processing_enabled()
+			&& false !== has_filter( 'intermediate_image_sizes_advanced', '__return_empty_array' );
+	}
+
+	/**
 	 * Maybe filter initial metadata.
 	 *
-	 * @param  array $metadata      Computed metadata.
-	 * @param  int   $attachment_id The attachment that is processing.
+	 * @param  array  $metadata      Computed metadata.
+	 * @param  int    $attachment_id The attachment that is processing.
+	 * @param  string $context       The context, `create` or `update` (WP 5.5+).
 	 * @return array
 	 */
-	public static function wp_generate_attachment_metadata( $metadata, $attachment_id ) {
+	public static function wp_generate_attachment_metadata( $metadata, $attachment_id, $context = 'create' ) {
 		if ( empty( $attachment_id ) ) {
 			// Fail-fast.
+			return $metadata;
+		}
+
+		/**
+		 * Filters if the server-side generation of the sub-sizes is deferred when the browser generates them.
+		 *
+		 * With the client-side media processing, the attachment is created first (this call, without sub-sizes), then
+		 * the browser uploads the sub-sizes and finalizes the attachment (the `update` call, handled below). Generating
+		 * all the sizes here would replace what the browser makes (and do the work twice).
+		 *
+		 * @param bool $defer         Whether to defer, default true.
+		 * @param int  $attachment_id The attachment ID.
+		 */
+		if ( 'create' === $context && self::is_client_side_upload_request() && false !== apply_filters( 'sirsc_defer_client_side_subsizes', true, $attachment_id ) ) {
 			return $metadata;
 		}
 
@@ -2959,11 +3210,27 @@ class SIRSC_Image_Regenerate_Select_Crop {
 			}
 		}
 
-		if ( self::$wp_ver >= 5.3 ) {
-			// Metadata parameter is empty, let's fetch it from the database if existing.
-			$metadata = wp_get_attachment_metadata( $attachment_id );
-		} else {
-			// Initially preserve it.
+		if ( 'update' === $context && defined( 'REST_REQUEST' ) && REST_REQUEST && ! empty( $metadata['sizes'] ) && is_array( $metadata['sizes'] ) ) {
+			// The client-side media processing finalize: the metadata passed here has the sub-sizes sideloaded by the browser,
+			// but core saves it only after the filters. Save it now, to reuse these files instead of generating them again.
+			// The browser generates every registered size, only the ones allowed by the settings and rules are kept (the files of
+			// the others are removed by cleanup_unreferenced_subsizes()).
+			self::load_settings_for_post_id( $attachment_id );
+			// The "exclude" setting only hides the size from the plugin screens, it does not stop the generation (as for the other
+			// upload routes), hence only the ignored sizes and the restrictions of a rule are applied here.
+			$allowed = self::assess_all_wp_sizes();
+			foreach ( (array) ( self::$settings['complete_global_ignore'] ?? [] ) as $ignored ) {
+				unset( $allowed[ $ignored ] );
+			}
+			if ( ! empty( self::$settings['restrict_sizes_to_these_only'] ) ) {
+				$allowed = array_intersect_key( $allowed, array_flip( (array) self::$settings['restrict_sizes_to_these_only'] ) );
+			}
+			$metadata['sizes'] = array_intersect_key( $metadata['sizes'], $allowed );
+			update_post_meta( $attachment_id, '_wp_attachment_metadata', $metadata );
+		}
+
+		if ( self::$wp_ver < 5.3 ) {
+			// Initially preserve it (on WP 5.3+ the metadata is fetched from the database below, if existing).
 			update_post_meta( $attachment_id, '_wp_attachment_metadata', $metadata );
 		}
 
@@ -2981,7 +3248,10 @@ class SIRSC_Image_Regenerate_Select_Crop {
 				$file    = get_attached_file( $attachment_id );
 				$fo_orig = self::$settings['force_original_to'];
 				$size    = self::get_all_image_sizes( $fo_orig );
-				self::swap_full_with_another_size( $attachment_id, $file, $fo_orig, $size['crop'], 0 );
+				if ( ! empty( $size ) ) {
+					// Only when the size is registered (it could have been removed since the setting was saved).
+					self::swap_full_with_another_size( $attachment_id, $file, $fo_orig, $size['crop'], 0 );
+				}
 			}
 
 			\SIRSC\Helper\debug( 'START PROCESS ALL REMAINING SIZES FOR ' . $attachment_id, true, true );
@@ -3409,7 +3679,10 @@ class SIRSC_Image_Regenerate_Select_Crop {
 			$file    = get_attached_file( $post_id );
 			$fo_orig = self::$settings['force_original_to'];
 			$size    = self::get_all_image_sizes( $fo_orig );
-			self::swap_full_with_another_size( $post_id, $file, $fo_orig, $size['crop'], 0 );
+			if ( ! empty( $size ) ) {
+				// Only when the size is registered (it could have been removed since the setting was saved).
+				self::swap_full_with_another_size( $post_id, $file, $fo_orig, $size['crop'], 0 );
+			}
 		}
 
 		\SIRSC\Helper\debug( 'START PROCESS ALL REMAINING SIZES FOR ' . $post_id, true, true );
@@ -3417,49 +3690,6 @@ class SIRSC_Image_Regenerate_Select_Crop {
 
 		$meta = wp_get_attachment_metadata( $post_id );
 		update_post_meta( $post_id, '_sirsc_attachment_metadata', $meta );
-	}
-
-	/**
-	 * Generate the sizes that the rules set for the featured images, when an image becomes the featured image of a post.
-	 *
-	 * An image becomes featured only after its upload was processed (when the post is saved), hence the sizes that the
-	 * rules allow only for the featured images (the "for featured" sizes) are generated here, if missing.
-	 *
-	 * @param int|string $meta_id    The meta ID.
-	 * @param int|string $post_id    The post ID (the one that gets the featured image).
-	 * @param string     $meta_key   The meta key.
-	 * @param mixed      $meta_value The meta value (the featured attachment ID).
-	 */
-	public static function maybe_generate_featured_image_sizes( $meta_id = '', $post_id = '', $meta_key = '', $meta_value = '' ) {
-		if ( '_thumbnail_id' !== $meta_key || empty( $post_id ) || empty( $meta_value ) ) {
-			// Fail-fast.
-			return;
-		}
-
-		$attachment_id = (int) $meta_value;
-		if ( $attachment_id <= 0 || ! wp_attachment_is_image( $attachment_id ) ) {
-			// Fail-fast.
-			return;
-		}
-
-		if ( empty( self::$user_custom_rules_usable ) || ! in_array( true, array_map( fn( $rule ) => ! empty( $rule['forfeatured'] ), (array) self::$user_custom_rules_usable ), true ) ) {
-			// Fail-fast, there is no rule that sets sizes for the featured images.
-			return;
-		}
-
-		// Do it only once per request and attachment (the meta can be added and then updated).
-		static $processed = [];
-		if ( in_array( $attachment_id, $processed, true ) ) {
-			return;
-		}
-		$processed[] = $attachment_id;
-
-		\SIRSC\Helper\debug( 'FEATURED IMAGE SET ' . $attachment_id . ' FOR POST ' . (int) $post_id, true, true );
-
-		// The sub-sizes info is cached per request, rebuild it with the settings that the featured rules set.
-		self::$subsizes_info = [];
-		\SIRSC\Helper\make_images_if_not_exists( $attachment_id, 'all', '', 0, false );
-		self::$subsizes_info = [];
 	}
 
 	/**
@@ -3603,5 +3833,4 @@ class SIRSC_Image_Regenerate_Select_Crop {
 class_alias( 'SIRSC_Image_Regenerate_Select_Crop', 'SIRSC' );
 
 $sirsc = SIRSC::get_instance();
-add_action( 'wp_loaded', [ $sirsc, 'filter_ignore_global_image_sizes' ] );
 require_once SIRSC_DIR . 'inc/placeholder.php';

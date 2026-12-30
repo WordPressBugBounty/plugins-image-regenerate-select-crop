@@ -457,7 +457,7 @@ function get_hook_info( string $hook = '', bool $reset = false ): array {
 					// Start from the beginning of the list.
 					\SIRSC\Helper\reset_bulk_action_last_id( $args['size'], $args['cpt'] );
 				}
-				$limit = \SIRSC::$settings['cron_batch_regenerate'];
+				$limit = max( 1, (int) ( \SIRSC::$settings['cron_batch_regenerate'] ?? 30 ) );
 				$step  = \SIRSC\Helper\bulk_action_query( $args['size'], $args['cpt'], $limit );
 
 				// Translators: %1$s - total.
@@ -471,7 +471,7 @@ function get_hook_info( string $hook = '', bool $reset = false ): array {
 					// Start from the beginning of the list.
 					\SIRSC\Helper\reset_bulk_action_last_id( $args['size'], $args['cpt'], 'c-' );
 				}
-				$limit = \SIRSC::$settings['cron_batch_cleanup'];
+				$limit = max( 1, (int) ( \SIRSC::$settings['cron_batch_cleanup'] ?? 30 ) );
 				$step  = \SIRSC\Helper\bulk_action_query( $args['size'], $args['cpt'], $limit, 'c-' );
 
 				// Translators: %1$s - total.
@@ -485,7 +485,7 @@ function get_hook_info( string $hook = '', bool $reset = false ): array {
 					// Start from the beginning of the list.
 					\SIRSC\Helper\reset_bulk_action_last_id( $args['type'], $args['cpt'], 'rc-' );
 				}
-				$limit = \SIRSC::$settings['cron_batch_cleanup'];
+				$limit = max( 1, (int) ( \SIRSC::$settings['cron_batch_cleanup'] ?? 30 ) );
 				$step  = \SIRSC\Helper\bulk_action_query( $args['type'], $args['cpt'], $limit, 'rc-' );
 
 				// Translators: %1$s - total.

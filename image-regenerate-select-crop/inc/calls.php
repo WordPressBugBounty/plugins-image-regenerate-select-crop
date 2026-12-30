@@ -58,13 +58,88 @@ function verify_ajax_call_nonce( string $type = 'get', string $condition = 'full
 }
 
 /**
+ * Clean an image size parameter (a size name, a list of size names, `all` or `**full**`) coming from a request, as it can
+ * end up in a JavaScript callback that the plugin script evaluates.
+ *
+ * @param  mixed $value Raw value.
+ * @return string
+ */
+function clean_size_param( $value ): string {
+	return (string) preg_replace( '/[^A-Za-z0-9_\-,\*]/', '', (string) $value );
+}
+
+/**
+ * Clean an element ID parameter coming from a request.
+ *
+ * @param  mixed $value Raw value.
+ * @return string
+ */
+function clean_element_id_param( $value ): string {
+	return (string) preg_replace( '/[^A-Za-z0-9_\-]/', '', (string) $value );
+}
+
+/**
+ * Verify that the current user can work with the attachment (edit it for the actions that change files, read it for the
+ * read-only information). The options managers can always do it.
+ *
+ * @param int    $id        Attachment ID.
+ * @param string $condition Type of role condition (full|user).
+ */
+function verify_attachment_access( $id, string $condition = 'full' ) {
+	$id = (int) $id;
+	if ( empty( $id ) ) {
+		// Fail-fast, the handlers do nothing without an attachment.
+		return;
+	}
+
+	$allowed = ( 'full' === $condition ) ? \current_user_can( 'edit_post', $id ) : \current_user_can( 'read_post', $id );
+	if ( ! $allowed || 'attachment' !== \get_post_type( $id ) ) {
+		\wp_die( \esc_html__( 'Action not allowed.', 'sirsc' ), \esc_html__( 'Security Breach', 'sirsc' ) );
+	}
+}
+
+/**
+ * Check that a file name is one of the files of an attachment (the main files, the files of the sub-sizes from the
+ * metadata or the stray size files that follow the naming of the attachment), so a request cannot remove other files
+ * from the uploads folder.
+ *
+ * @param  int    $id    Attachment ID.
+ * @param  string $fname File name.
+ * @return bool
+ */
+function file_belongs_to_attachment( $id, $fname ): bool {
+	$fname = basename( (string) $fname );
+	$file  = (string) \get_attached_file( (int) $id );
+	if ( '' === $fname || '' === $file ) {
+		return false;
+	}
+
+	$meta  = (array) \wp_get_attachment_metadata( (int) $id );
+	$known = [ basename( $file ) ];
+	if ( ! empty( $meta['original_image'] ) ) {
+		$known[] = basename( (string) $meta['original_image'] );
+	}
+	foreach ( (array) ( $meta['sizes'] ?? [] ) as $info ) {
+		if ( ! empty( $info['file'] ) ) {
+			$known[] = basename( (string) $info['file'] );
+		}
+	}
+	if ( in_array( $fname, $known, true ) ) {
+		return true;
+	}
+
+	$base = preg_quote( pathinfo( $file, PATHINFO_FILENAME ), '/' );
+	return 1 === preg_match( '/^' . $base . '-(\d+x\d+|scaled|rotated)\.[A-Za-z0-9]+$/', $fname );
+}
+
+/**
  * AJAX handler for regenerating all the files for an image size.
  */
 function bulk_regenerate() {
 	verify_ajax_call_nonce();
 
 	$start = filter_input( INPUT_GET, 'start', FILTER_DEFAULT );
-	$size  = filter_input( INPUT_GET, 'size', FILTER_DEFAULT );
+	$size  = clean_size_param( filter_input( INPUT_GET, 'size', FILTER_DEFAULT ) );
 	$cpt   = filter_input( INPUT_GET, 'cpt', FILTER_DEFAULT );
 	if ( ! empty( $size ) ) {
 		if ( ! empty( \SIRSC::$use_cron ) ) {
@@ -99,7 +174,7 @@ function bulk_cleanup() {
 	verify_ajax_call_nonce();
 
 	$start = filter_input( INPUT_GET, 'start', FILTER_DEFAULT );
-	$size  = filter_input( INPUT_GET, 'size', FILTER_DEFAULT );
+	$size  = clean_size_param( filter_input( INPUT_GET, 'size', FILTER_DEFAULT ) );
 	$cpt   = filter_input( INPUT_GET, 'cpt', FILTER_DEFAULT );
 	if ( ! empty( $size ) ) {
 		if ( ! empty( \SIRSC::$use_cron ) ) {
@@ -143,6 +218,7 @@ function single_details() {
 	verify_ajax_call_nonce( 'get', 'user' );
 
 	$id = filter_input( INPUT_GET, 'post-id', FILTER_VALIDATE_INT );
+	verify_attachment_access( $id, 'user' );
 	if ( ! empty( $id ) ) {
 		\SIRSC\Helper\attachment_sizes_lightbox( $id );
 	}
@@ -156,6 +232,7 @@ function single_cleanup() {
 	verify_ajax_call_nonce();
 
 	$id = filter_input( INPUT_GET, 'post-id', FILTER_VALIDATE_INT );
+	verify_attachment_access( $id, 'full' );
 	if ( ! empty( $id ) ) {
 		\SIRSC\Helper\single_attachment_raw_cleanup( $id );
 		echo \SIRSC\Helper\make_buttons( $id, true ); // phpcs:ignore
@@ -170,9 +247,10 @@ function single_cleanup() {
 function single_regenerate() {
 	verify_ajax_call_nonce();
 
-	$id      = filter_input( INPUT_GET, 'post-id', FILTER_VALIDATE_INT );
+	$id = filter_input( INPUT_GET, 'post-id', FILTER_VALIDATE_INT );
+	verify_attachment_access( $id, 'full' );
 	$pos     = filter_input( INPUT_GET, 'position', FILTER_DEFAULT );
-	$size    = filter_input( INPUT_GET, 'size', FILTER_DEFAULT );
+	$size    = clean_size_param( filter_input( INPUT_GET, 'size', FILTER_DEFAULT ) );
 	$quality = filter_input( INPUT_GET, 'quality', FILTER_DEFAULT );
 	$count   = filter_input( INPUT_GET, 'count', FILTER_VALIDATE_INT );
 	if ( ! empty( $id ) ) {
@@ -196,8 +274,9 @@ function single_regenerate() {
 function refresh_summary() {
 	verify_ajax_call_nonce( 'get', 'user' );
 
-	$id   = filter_input( INPUT_GET, 'post-id', FILTER_VALIDATE_INT );
-	$wrap = filter_input( INPUT_GET, 'wrap', FILTER_DEFAULT );
+	$id = filter_input( INPUT_GET, 'post-id', FILTER_VALIDATE_INT );
+	verify_attachment_access( $id, 'user' );
+	$wrap = clean_element_id_param( filter_input( INPUT_GET, 'wrap', FILTER_DEFAULT ) );
 	if ( ! empty( $id ) ) {
 		if ( ! empty( $wrap ) ) {
 			\SIRSC\Helper\attachment_listing_summary( $id, [], $wrap );
@@ -214,8 +293,9 @@ function refresh_summary() {
 function delete_image_size() {
 	verify_ajax_call_nonce();
 
-	$id    = filter_input( INPUT_GET, 'post-id', FILTER_VALIDATE_INT );
-	$size  = filter_input( INPUT_GET, 'size', FILTER_DEFAULT );
+	$id = filter_input( INPUT_GET, 'post-id', FILTER_VALIDATE_INT );
+	verify_attachment_access( $id, 'full' );
+	$size  = clean_size_param( filter_input( INPUT_GET, 'size', FILTER_DEFAULT ) );
 	$count = filter_input( INPUT_GET, 'count', FILTER_VALIDATE_INT );
 	if ( ! empty( $id ) ) {
 		\SIRSC\Helper\delete_image_sizes_on_request( $id, $size );
@@ -232,12 +312,13 @@ function delete_image_size() {
 function delete_image_file() {
 	verify_ajax_call_nonce();
 
-	$id       = filter_input( INPUT_GET, 'post-id', FILTER_VALIDATE_INT );
-	$size     = filter_input( INPUT_GET, 'size', FILTER_DEFAULT );
+	$id = filter_input( INPUT_GET, 'post-id', FILTER_VALIDATE_INT );
+	verify_attachment_access( $id, 'full' );
+	$size     = clean_size_param( filter_input( INPUT_GET, 'size', FILTER_DEFAULT ) );
 	$filename = filter_input( INPUT_GET, 'filename', FILTER_DEFAULT );
-	$wrap     = filter_input( INPUT_GET, 'wrap', FILTER_DEFAULT );
+	$wrap     = clean_element_id_param( filter_input( INPUT_GET, 'wrap', FILTER_DEFAULT ) );
 	$count    = filter_input( INPUT_GET, 'count', FILTER_VALIDATE_INT );
-	if ( ! empty( $id ) ) {
+	if ( ! empty( $id ) && file_belongs_to_attachment( $id, $filename ) ) {
 		\SIRSC\Helper\delete_image_file_on_request( $id, $filename, $size, $wrap );
 
 		if ( substr_count( $size, ',' ) ) {
@@ -256,8 +337,9 @@ function delete_image_file() {
 function get_image_single_size_info() {
 	verify_ajax_call_nonce( 'get', 'user' );
 
-	$id    = filter_input( INPUT_GET, 'post-id', FILTER_VALIDATE_INT );
-	$size  = filter_input( INPUT_GET, 'size', FILTER_DEFAULT );
+	$id = filter_input( INPUT_GET, 'post-id', FILTER_VALIDATE_INT );
+	verify_attachment_access( $id, 'user' );
+	$size  = clean_size_param( filter_input( INPUT_GET, 'size', FILTER_DEFAULT ) );
 	$count = filter_input( INPUT_GET, 'count', FILTER_VALIDATE_INT );
 
 	if ( ! empty( $id ) && ! empty( $size ) ) {

@@ -51,14 +51,15 @@ class SIRSC_Adons_API {
 	}
 
 	/**
-	 * Bypass cUrl certificate check.
+	 * Bypass cUrl certificate check, only for the local development environments (the license data must not travel
+	 * unverified on the real sites). `wp_get_environment_type()` exists since WP 5.5, there is no bypass before.
 	 *
 	 * @param  array  $r   Arguments.
 	 * @param  string $url Url.
 	 * @return array
 	 */
 	public static function bypass_curl_args_local( $r, $url ) { // phpcs:ignore
-		if ( substr_count( $url, self::PLUGIN_API_URL ) ) {
+		if ( function_exists( 'wp_get_environment_type' ) && 'local' === wp_get_environment_type() && substr_count( $url, self::PLUGIN_API_URL ) ) {
 			$r['sslverify'] = false;
 		}
 		return $r;
@@ -81,7 +82,7 @@ class SIRSC_Adons_API {
 
 		$response = wp_remote_post( self::PLUGIN_API_URL . '/' . $action, [
 			'method'  => 'POST',
-			'timeout' => 120,
+			'timeout' => 15,
 			'body'    => array_merge( $default, $args ),
 		] );
 		if ( ! is_wp_error( $response ) ) {

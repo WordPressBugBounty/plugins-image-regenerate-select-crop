@@ -336,6 +336,10 @@ class SIRSC_Adons_Uploads_Inspector {
 	 * @param array $info Computed info.
 	 */
 	public static function display_summary( $info = '' ) { // phpcs:ignore
+		if ( wp_doing_ajax() ) {
+			// The AJAX calls (not the screen renders) need an options manager and the iterator nonce.
+			\SIRSC\Iterator\is_valid_ajax();
+		}
 		$info = ( empty( $info ) ) ? get_transient( 'sirsc_adon_uploads_folder_summary' ) : $info;
 		if ( ! empty( $info ) ) {
 			$root = $info[0];
@@ -380,6 +384,10 @@ class SIRSC_Adons_Uploads_Inspector {
 	 * Display files info.
 	 */
 	public static function display_filesinfo() {
+		if ( wp_doing_ajax() ) {
+			// The AJAX calls (not the screen renders) need an options manager and the iterator nonce.
+			\SIRSC\Iterator\is_valid_ajax();
+		}
 		do_action( 'sirsc_folder_assess_images_stats' );
 
 		$act = filter_input( INPUT_GET, 'action', FILTER_DEFAULT );
@@ -500,7 +508,8 @@ class SIRSC_Adons_Uploads_Inspector {
 				$record    = ( empty( $last_item ) ) ? true : false;
 				$count     = 0;
 				$all       = 0;
-				foreach ( glob( rtrim( $dir, '/' ) . '/*', GLOB_NOSORT ) as $each ) { // | GLOB_NOSORT
+				$todo      = [];
+				foreach ( (array) glob( rtrim( $dir, '/' ) . '/*', GLOB_NOSORT ) as $each ) { // | GLOB_NOSORT
 					if ( is_file( $each ) ) {
 						if ( true === $search ) {
 							if ( $each === $last_path ) {
@@ -510,9 +519,8 @@ class SIRSC_Adons_Uploads_Inspector {
 						}
 						if ( true === $record ) {
 							if ( $count < self::PLUGIN_BATCH_SIZE ) {
-								$p = str_replace( $base, '', $each );
-								self::record_item( 'file', $p, filesize( $each ) );
-								echo wp_kses_post( '<li class="file-info">' . esc_html( $p ) . '</li>' );
+								$p          = str_replace( $base, '', $each );
+								$todo[ $p ] = filesize( $each );
 
 								++$count;
 							} else {
@@ -522,6 +530,14 @@ class SIRSC_Adons_Uploads_Inspector {
 						++$all;
 					}
 				}
+
+				// Resolve the attachments and the options of the whole batch with a few queries, not with two per file.
+				self::prefetch_items_info( array_keys( $todo ) );
+				foreach ( $todo as $p => $file_size ) {
+					self::record_item( 'file', (string) $p, $file_size );
+					echo wp_kses_post( '<li class="file-info">' . esc_html( (string) $p ) . '</li>' );
+				}
+				self::$prefetched = [];
 				?>
 			</ul>
 			<?php
@@ -572,6 +588,10 @@ class SIRSC_Adons_Uploads_Inspector {
 	 * Stats load list page.
 	 */
 	public static function display_listing() {
+		if ( wp_doing_ajax() ) {
+			// The AJAX calls (not the screen renders) need an options manager and the iterator nonce.
+			\SIRSC\Iterator\is_valid_ajax();
+		}
 		include_once __DIR__ . '/parts/files-list.php';
 		wp_die();
 		die();
@@ -626,6 +646,149 @@ class SIRSC_Adons_Uploads_Inspector {
 	}
 
 	/**
+	 * The info of the files of the current batch (path => info), see prefetch_items_info().
+	 *
+	 * @var array
+	 */
+	public static $prefetched = [];
+
+	/**
+	 * Resolve the info of the files of a batch with a few queries and keep it for record_item().
+	 *
+	 * @param array $paths The files paths (relative to the uploads folder).
+	 */
+	public static function prefetch_items_info( $paths ) {
+		self::$prefetched = self::compute_items_info( (array) $paths );
+	}
+
+	/**
+	 * Compute the attachment, the image size and the options that reference each of the files.
+	 *
+	 * The attachments are found by the (short) `_wp_attached_file` values that start with the file name without the
+	 * size suffix, and then checked in PHP against their metadata, so the serialized metadata of the whole library is
+	 * not scanned with LIKE for every file. The options are checked with one query for the whole list of files.
+	 *
+	 * @param  array $paths The files paths (relative to the uploads folder).
+	 * @return array
+	 */
+	public static function compute_items_info( $paths ) { // phpcs:ignore
+		global $wpdb;
+
+		$result   = [];
+		$prefixes = [];
+		foreach ( $paths as $path ) {
+			$result[ $path ] = [
+				'attachment_id' => 0,
+				'mimetype'      => '',
+				'size_name'     => '',
+				'size_width'    => 0,
+				'size_height'   => 0,
+				'valid'         => 0,
+				'in_option'     => '',
+			];
+
+			$mt                          = wp_check_filetype( basename( $path ) );
+			$result[ $path ]['mimetype'] = (string) $mt['type'];
+			$dir                         = dirname( $path );
+			$stem                        = pathinfo( $path, PATHINFO_FILENAME );
+			$stem                        = (string) preg_replace( '/-(\d+x\d+|scaled|rotated)$/', '', (string) preg_replace( '/-(\d+x\d+|scaled|rotated)$/', '', $stem ) );
+			$prefixes[ $path ]           = ( '.' === $dir ? '' : $dir . '/' ) . $stem;
+		}
+
+		// The attachments whose main file starts with the same name.
+		$candidates = [];
+		if ( ! empty( $prefixes ) ) {
+			$likes = [];
+			$args  = [];
+			foreach ( array_unique( $prefixes ) as $prefix ) {
+				$likes[] = 'meta_value LIKE %s';
+				$args[]  = $wpdb->esc_like( $prefix ) . '%';
+			}
+			$rows = $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+				$wpdb->prepare( "SELECT post_id, meta_value FROM {$wpdb->postmeta} WHERE meta_key = '_wp_attached_file' AND ( " . implode( ' OR ', $likes ) . ' ) ORDER BY post_id', $args ) // phpcs:ignore WordPress.DB.PreparedSQL, WordPress.DB.PreparedSQLPlaceholders -- the placeholders list is built from the number of prefixes.
+			);
+			foreach ( (array) $rows as $row ) {
+				$candidates[ (int) $row->post_id ] = (string) $row->meta_value;
+			}
+			if ( ! empty( $candidates ) ) {
+				update_meta_cache( 'post', array_keys( $candidates ) );
+			}
+		}
+
+		foreach ( $paths as $path ) {
+			$size_file = basename( $path );
+			foreach ( $candidates as $aid => $attached ) {
+				if ( 0 !== strpos( $attached, $prefixes[ $path ] ) ) {
+					continue;
+				}
+				$meta = wp_get_attachment_metadata( $aid );
+				$meta = is_array( $meta ) ? $meta : [];
+
+				$is_main = ( $attached === $path );
+				$is_size = false;
+				$sizes   = ( ! empty( $meta['sizes'] ) && is_array( $meta['sizes'] ) ) ? $meta['sizes'] : [];
+				foreach ( $sizes as $key => $value ) {
+					if ( isset( $value['file'] ) && $size_file === $value['file'] && dirname( $attached ) === dirname( $path ) ) {
+						$is_size = $key;
+						break;
+					}
+				}
+				$is_original = ! empty( $meta['original_image'] ) && basename( (string) $meta['original_image'] ) === $size_file && dirname( $attached ) === dirname( $path );
+				if ( ! $is_main && false === $is_size && ! $is_original ) {
+					continue;
+				}
+
+				// The first attachment (lowest ID) that references the file.
+				$result[ $path ]['attachment_id'] = (int) $aid;
+				if ( $is_main && ! empty( $meta ) ) {
+					$result[ $path ]['size_name']   = 'full';
+					$result[ $path ]['size_width']  = (int) ( $meta['width'] ?? 0 );
+					$result[ $path ]['size_height'] = (int) ( $meta['height'] ?? 0 );
+					$result[ $path ]['valid']       = 1;
+				} elseif ( false !== $is_size ) {
+					$value                          = $sizes[ $is_size ];
+					$result[ $path ]['size_name']   = (string) $is_size;
+					$result[ $path ]['size_width']  = (int) ( $value['width'] ?? 0 );
+					$result[ $path ]['size_height'] = (int) ( $value['height'] ?? 0 );
+					$result[ $path ]['mimetype']    = (string) ( $value['mime-type'] ?? '' );
+					$result[ $path ]['valid']       = 1;
+				}
+				break;
+			}
+		}
+
+		// The options that contain the file path: one LIKE per folder (not per file), then the files are checked in PHP
+		// against the few options returned. The first option name (alphabetically) is kept.
+		if ( ! empty( $paths ) ) {
+			$needles = [];
+			foreach ( $paths as $path ) {
+				$dir       = dirname( $path );
+				$needle    = ( '.' === $dir ) ? $path : $dir . '/';
+				$needles[] = $needle;
+			}
+			$likes = [];
+			$args  = [];
+			foreach ( array_unique( $needles ) as $needle ) {
+				$likes[] = 'option_value LIKE %s';
+				$args[]  = '%' . $wpdb->esc_like( $needle ) . '%';
+			}
+			$args[] = '%' . $wpdb->esc_like( 'sirsc_adon' ) . '%';
+			$rows   = $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+				$wpdb->prepare( "SELECT option_name, option_value FROM {$wpdb->options} WHERE ( " . implode( ' OR ', $likes ) . ' ) AND option_name NOT LIKE %s ORDER BY option_name', $args ) // phpcs:ignore WordPress.DB.PreparedSQL, WordPress.DB.PreparedSQLPlaceholders -- the placeholders list is built from the number of folders.
+			);
+			foreach ( (array) $rows as $row ) {
+				foreach ( $paths as $path ) {
+					if ( '' === $result[ $path ]['in_option'] && false !== strpos( (string) $row->option_value, $path ) ) {
+						$result[ $path ]['in_option'] = (string) $row->option_name;
+					}
+				}
+			}
+		}
+
+		return $result;
+	}
+
+	/**
 	 * Get the size of the directory.
 	 *
 	 * @param string $type        Item type (folder|file).
@@ -647,91 +810,15 @@ class SIRSC_Adons_Uploads_Inspector {
 		if ( 'file' === $type ) {
 			update_option( self::PLUGIN_TABLE . '_proc_item', $path );
 
-			$original  = $path;
-			$size_file = basename( $original );
-			$tmp_query = $wpdb->prepare(
-				' SELECT a.ID, group_concat( concat( am.meta_key, \'[#$#]\', am.meta_value ) separator \'[#@#]\' ) as str_meta FROM ' . $wpdb->posts . ' as a
-				LEFT JOIN ' . $wpdb->postmeta . ' as am ON(am.post_id = a.ID)
-				WHERE (am.meta_key like %s OR am.meta_key like %s ) AND ( am.meta_value like %s OR am.meta_value like %s )
-				GROUP BY a.id
-				ORDER BY a.ID LIMIT 0,1',
-				'_wp_attachment_metadata',
-				'_wp_attached_file',
-				'%' . $original . '%',
-				'%' . $size_file . '%'
-			);
-			$row = $wpdb->get_row( $tmp_query ); // phpcs:ignore
-			if ( ! empty( $row ) ) {
-				$attachment_id = $row->ID;
-				if ( ! empty( $row->str_meta ) ) {
-					$meta = '';
-					if ( substr_count( $row->str_meta, '_wp_attachment_metadata' ) ) {
-						// Potential image.
-						$p = explode( '[#@#]', $row->str_meta );
-						if ( ! empty( $p[0] ) && substr_count( $p[0], '_wp_attachment_metadata' ) ) {
-							$meta = $p[0];
-						} elseif ( ! empty( $p[1] ) && substr_count( $p[1], '_wp_attachment_metadata' ) ) {
-							$meta = $p[1];
-						}
+			$info = self::$prefetched[ $path ] ?? self::compute_items_info( [ $path ] )[ $path ];
 
-						if ( ! empty( $meta ) ) {
-							$meta = trim( str_replace( '_wp_attachment_metadata[#$#]', '', $meta ) );
-							$meta = maybe_unserialize( trim( $meta ) );
-							if ( ! is_array( $meta ) ) {
-								// Fallback to the wp function.
-								$meta = wp_get_attachment_metadata( $attachment_id );
-							}
-						}
-					}
-
-					if ( ! empty( $meta ) && is_array( $meta ) ) {
-						$mt       = wp_check_filetype( $size_file );
-						$mimetype = $mt['type'];
-						if ( ! empty( $meta['file'] ) && $original === $meta['file'] ) {
-							$size_name   = 'full';
-							$size_width  = $meta['width'];
-							$size_height = $meta['height'];
-							$maybe_type  = wp_check_filetype( $meta['file'] );
-							$mimetype    = ( ! empty( $maybe_type['type'] ) ) ? $maybe_type['type'] : $mimetype;
-							$valid       = 1;
-						} elseif ( ! empty( $meta['sizes'] ) ) {
-							foreach ( $meta['sizes'] as $key => $value ) {
-								if ( $size_file === $value['file'] ) {
-									$size_name   = $key;
-									$size_width  = $value['width'] ?? 0;
-									$size_height = $value['height'] ?? 0;
-									$mimetype    = $value['mime-type'] ?? '';
-									$valid       = 1;
-									break;
-								}
-							}
-						}
-					} else {
-						$mt = wp_check_filetype( $path );
-
-						$mimetype = $mt['type'];
-					}
-				}
-			} else {
-				$mt = wp_check_filetype( $path );
-
-				$mimetype = $mt['type'];
-			}
-
-			$in_option  = '';
-			$tmp_query2 = $wpdb->prepare(
-				' SELECT group_concat(option_name separator \', \') FROM ' . $wpdb->options . '
-				WHERE option_value like %s AND option_name not like %s
-				GROUP BY option_name
-				ORDER BY option_name LIMIT 0,1',
-				'%' . $path . '%',
-				'%sirsc_adon%'
-			);
-
-			$row2 = $wpdb->get_var( $tmp_query2 ); // phpcs:ignore
-			if ( ! empty( $row2 ) ) {
-				$in_option = $row2;
-			}
+			$attachment_id = $info['attachment_id'];
+			$mimetype      = $info['mimetype'];
+			$size_name     = $info['size_name'];
+			$size_width    = $info['size_width'];
+			$size_height   = $info['size_height'];
+			$valid         = $info['valid'];
+			$in_option     = $info['in_option'];
 		}
 
 		$array_data = [

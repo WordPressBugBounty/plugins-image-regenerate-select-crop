@@ -88,11 +88,11 @@ the_info_text( 'info_regenerate', \__( 'This option allows you to regenerate the
 				<h3><?php \esc_html_e( 'Hide Preview', 'sirsc' ); ?></h3>
 				<div class="row-hint"><?php \esc_html_e( 'hide from views', 'sirsc' ); ?></div>
 			</td>
-			<td width="9%">
+			<td width="10%">
 				<h3><?php \esc_html_e( 'Default Crop', 'sirsc' ); ?></h3>
 				<div class="row-hint"><?php \esc_html_e( 'initial position', 'sirsc' ); ?></div>
 			</td>
-			<td width="6%" class="a-right">
+			<td width="7%" class="a-right">
 				<h3><?php \esc_html_e( 'Cleanup', 'sirsc' ); ?></h3>
 				<div class="row-hint"><?php \esc_html_e( 'removal', 'sirsc' ); ?></div>
 			</td>

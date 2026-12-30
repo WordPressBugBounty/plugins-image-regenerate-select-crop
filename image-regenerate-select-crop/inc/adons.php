@@ -134,8 +134,8 @@ class SIRSC_Adons extends SIRSC_Image_Regenerate_Select_Crop {
 		global $wpdb;
 		$wpdb->query( $wpdb->prepare( // phpcs:ignore
 			' DELETE FROM ' . $wpdb->options . ' WHERE option_name like %s or option_name like %s ',
-			'%sirsc_adon%',
-			'%sirsc-adon%'
+			'%' . $wpdb->esc_like( 'sirsc_adon' ) . '%',
+			'%' . $wpdb->esc_like( 'sirsc-adon' ) . '%'
 		) );
 	}
 
@@ -355,7 +355,9 @@ class SIRSC_Adons extends SIRSC_Image_Regenerate_Select_Crop {
 		}
 
 		$reset = filter_input( INPUT_GET, 'sirsc-adons-reset', FILTER_DEFAULT );
-		if ( ! empty( $reset ) ) {
+		if ( ! empty( $reset ) && current_user_can( 'manage_options' ) ) {
+			// Destructive: only for administrators, with a nonce (admin_init also runs for the logged-out admin-ajax calls).
+			check_admin_referer( 'sirsc_adons_reset' );
 			self::regenerate_options();
 			wp_safe_redirect( admin_url( 'admin.php?page=image-regenerate-select-crop-extensions' ) );
 			exit;

@@ -122,7 +122,8 @@ function load_assets() {
  */
 function is_valid_ajax() {
 	$verify = \check_ajax_referer( 'sirsc-iterator-ajax', 'verify', false );
-	if ( 1 !== (int) $verify ) {
+	// The iterator actions belong to the add-ons screens, which are available to the options managers only.
+	if ( 1 !== (int) $verify || ! \current_user_can( 'manage_options' ) ) {
 		\wp_die( \esc_html__( 'Action not allowed.', 'sirsc' ), \esc_html__( 'Security Breach', 'sirsc' ) );
 	}
 }

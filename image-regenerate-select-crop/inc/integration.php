@@ -15,6 +15,7 @@ namespace SIRSC\Integration;
 // WooCommerce integration hooks.
 \add_action( 'woocommerce_admin_after_product_gallery_item', __NAMESPACE__ . '\\maybe_wc_gallery_buttons', 60, 2 );
 \add_filter( 'woocommerce_background_image_regeneration', __NAMESPACE__ . '\\maybe_disable_wc_regeneration', 30 );
+\add_filter( 'woocommerce_resize_images', __NAMESPACE__ . '\\maybe_disable_wc_resize', 99 );
 
 // EWWW plugin integration hooks.
 \add_action( 'update_option_ewww_image_optimizer_disable_resizes', __NAMESPACE__ . '\\sync_sirsc_ewww', 10, 3 );
@@ -34,14 +35,48 @@ function maybe_wc_gallery_buttons( $post_id = 0, $thumbnail_id = 0 ) { // phpcs:
 }
 
 /**
+ * Check if the setting that turns off the WooCommerce images regeneration is enabled.
+ *
+ * @return bool
+ */
+function wc_regeneration_is_disabled(): bool {
+	$settings = \SIRSC::$settings;
+	if ( empty( $settings ) ) {
+		// The settings might not be loaded yet (e.g. a front-end request).
+		$settings = \get_option( 'sirsc_settings', [] );
+	}
+
+	return ! empty( $settings['disable_woo_thregen'] );
+}
+
+/**
  * Maybe disable the background images processing from WooCommerce.
  *
  * @param  bool $allow Initial value for the filter.
  * @return bool
  */
 function maybe_disable_wc_regeneration( bool $allow ): bool {
-	if ( ! empty( \SIRSC::$settings['disable_woo_thregen'] ) ) {
+	if ( wc_regeneration_is_disabled() ) {
 		\remove_all_filters( 'woocommerce_background_image_regeneration' );
+		return false;
+	}
+
+	return $allow;
+}
+
+/**
+ * Maybe disable the on-the-fly resize from WooCommerce.
+ *
+ * When an image size that WooCommerce uses (the product thumbnail, the single product image or the gallery
+ * thumbnail) is requested and the file is missing, WooCommerce generates it during the request. That is the same
+ * kind of regeneration as the one that happens in the background, so it follows the same setting, and the
+ * image sizes remain under the control of this plugin (the sizes that are ignored or excluded are not created).
+ *
+ * @param  bool $allow Initial value for the filter.
+ * @return bool
+ */
+function maybe_disable_wc_resize( bool $allow ): bool {
+	if ( wc_regeneration_is_disabled() ) {
 		return false;
 	}
 

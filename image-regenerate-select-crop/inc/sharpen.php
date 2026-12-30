@@ -76,8 +76,18 @@ function maybe_sharpen_new_metadata( $metadata, $attachment_id ) {
 
 	$base_dir = \trailingslashit( \dirname( $original ) );
 
+	// The full image (a sub-size can point to it, e.g. a forced original or a size larger than the original) must never
+	// be sharpened and re-saved, this would only lose quality.
+	$full = [ \wp_basename( $original ) ];
+	if ( ! empty( $metadata['file'] ) ) {
+		$full[] = \wp_basename( $metadata['file'] );
+	}
+	if ( ! empty( $metadata['original_image'] ) ) {
+		$full[] = $metadata['original_image'];
+	}
+
 	foreach ( $metadata['sizes'] as $name => $size ) {
-		if ( empty( $size['file'] ) ) {
+		if ( empty( $size['file'] ) || \in_array( $size['file'], $full, true ) ) {
 			continue;
 		}
 
@@ -125,7 +135,7 @@ function sharpen_saved_file( $path, $mime_type, $quality = 0 ) {
 		return false;
 	}
 
-	$quality = $quality > 0 ? $quality : ( \class_exists( '\SIRSC' ) ? \SIRSC::DEFAULT_QUALITY : 90 );
+	$quality = $quality > 0 ? $quality : ( \class_exists( '\SIRSC' ) ? \SIRSC::DEFAULT_QUALITY : 82 );
 
 	try {
 		return sharpen_with_imagick( $path, $mime_type, $quality );

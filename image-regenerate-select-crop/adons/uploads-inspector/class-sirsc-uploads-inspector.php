@@ -495,7 +495,7 @@ class SIRSC_Adons_Uploads_Inspector {
 				<h2>
 					<?php
 					// Translators: %s - folder name.
-					echo wp_kses_post( sprintf( __( 'Processing the request for %s.', 'sirsc' ), '<b>' . $maybe_dir->path . '</b>' ) );
+					echo wp_kses_post( sprintf( __( 'Processing the request for %s.', 'sirsc' ), '<b>' . esc_html( $maybe_dir->path ) . '</b>' ) );
 					?>
 				</h2>
 			</div>
@@ -698,14 +698,13 @@ class SIRSC_Adons_Uploads_Inspector {
 		// The attachments whose main file starts with the same name.
 		$candidates = [];
 		if ( ! empty( $prefixes ) ) {
-			$likes = [];
-			$args  = [];
+			$args = [];
 			foreach ( array_unique( $prefixes ) as $prefix ) {
-				$likes[] = 'meta_value LIKE %s';
-				$args[]  = $wpdb->esc_like( $prefix ) . '%';
+				$args[] = $wpdb->esc_like( $prefix ) . '%';
 			}
-			$rows = $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-				$wpdb->prepare( "SELECT post_id, meta_value FROM {$wpdb->postmeta} WHERE meta_key = '_wp_attached_file' AND ( " . implode( ' OR ', $likes ) . ' ) ORDER BY post_id', $args ) // phpcs:ignore WordPress.DB.PreparedSQL, WordPress.DB.PreparedSQLPlaceholders -- the placeholders list is built from the number of prefixes.
+			$likes = implode( ' OR ', array_fill( 0, count( $args ), 'meta_value LIKE %s' ) );
+			$rows  = $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+				$wpdb->prepare( "SELECT post_id, meta_value FROM {$wpdb->postmeta} WHERE meta_key = '_wp_attached_file' AND ( {$likes} ) ORDER BY post_id", $args ) // phpcs:ignore WordPress.DB.PreparedSQL, WordPress.DB.PreparedSQLPlaceholders -- the placeholders list is built from the number of prefixes.
 			);
 			foreach ( (array) $rows as $row ) {
 				$candidates[ (int) $row->post_id ] = (string) $row->meta_value;
@@ -766,15 +765,14 @@ class SIRSC_Adons_Uploads_Inspector {
 				$needle    = ( '.' === $dir ) ? $path : $dir . '/';
 				$needles[] = $needle;
 			}
-			$likes = [];
-			$args  = [];
+			$args = [];
 			foreach ( array_unique( $needles ) as $needle ) {
-				$likes[] = 'option_value LIKE %s';
-				$args[]  = '%' . $wpdb->esc_like( $needle ) . '%';
+				$args[] = '%' . $wpdb->esc_like( $needle ) . '%';
 			}
+			$likes  = implode( ' OR ', array_fill( 0, count( $args ), 'option_value LIKE %s' ) );
 			$args[] = '%' . $wpdb->esc_like( 'sirsc_adon' ) . '%';
 			$rows   = $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-				$wpdb->prepare( "SELECT option_name, option_value FROM {$wpdb->options} WHERE ( " . implode( ' OR ', $likes ) . ' ) AND option_name NOT LIKE %s ORDER BY option_name', $args ) // phpcs:ignore WordPress.DB.PreparedSQL, WordPress.DB.PreparedSQLPlaceholders -- the placeholders list is built from the number of folders.
+				$wpdb->prepare( "SELECT option_name, option_value FROM {$wpdb->options} WHERE ( {$likes} ) AND option_name NOT LIKE %s ORDER BY option_name", $args ) // phpcs:ignore WordPress.DB.PreparedSQL, WordPress.DB.PreparedSQLPlaceholders -- the placeholders list is built from the number of folders.
 			);
 			foreach ( (array) $rows as $row ) {
 				foreach ( $paths as $path ) {

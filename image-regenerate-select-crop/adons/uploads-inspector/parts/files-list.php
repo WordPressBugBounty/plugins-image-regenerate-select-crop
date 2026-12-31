@@ -18,7 +18,7 @@ $max   = filter_input( INPUT_GET, 'maxpage', FILTER_VALIDATE_INT );
 $size  = sanitize_text_field( (string) filter_input( INPUT_GET, 'sizename', FILTER_DEFAULT ) );
 $mime  = sanitize_text_field( (string) filter_input( INPUT_GET, 'mimetype', FILTER_DEFAULT ) );
 $valid = filter_input( INPUT_GET, 'valid', FILTER_VALIDATE_INT );
-$aid   = (string) filter_input( INPUT_GET, 'aid', FILTER_DEFAULT );
+$aid   = preg_replace( '/[^A-Za-z0-9_\-]/', '', (string) filter_input( INPUT_GET, 'aid', FILTER_DEFAULT ) );
 $title = (string) filter_input( INPUT_GET, 'title', FILTER_DEFAULT );
 
 $args = [
@@ -32,7 +32,7 @@ $args = [
 	'prev_next'          => false,
 	'prev_text'          => '&laquo;',
 	'next_text'          => '&raquo;',
-	'before_page_number' => '<button class="page-item button sirsc-listing-wrap-item" data-parentaid="' . $aid . '">',
+	'before_page_number' => '<button class="page-item button sirsc-listing-wrap-item" data-parentaid="' . esc_attr( $aid ) . '">',
 	'after_page_number'  => '</button>',
 	'add_args'           => false,
 ];

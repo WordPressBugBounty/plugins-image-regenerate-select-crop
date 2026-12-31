@@ -3,7 +3,7 @@
  * Images SEO extension.
  *
  * @package sirsc
- * @version 9.0.4
+ * @version 9.1.0
  */
 
 // phpcs:disable WordPress.WP.I18n.TextDomainMismatch
@@ -313,7 +313,7 @@ class SIRSC_Adons_Images_SEO {
 			$result_class = 'sirsc-info';
 
 			// Translators: %s - path.
-			$change_log = '<ul><li>' . sprintf( __( 'No changes for %s.', 'sirsc' ), $old_path ) . '</li></ul>';
+			$change_log = '<ul><li>' . sprintf( __( 'No changes for %s.', 'sirsc' ), esc_html( $old_path ) ) . '</li></ul>';
 
 			if ( ! empty( self::$settings['override_filename'] ) ) {
 				$maybe_type = wp_check_filetype( $meta['file'] );
@@ -334,7 +334,7 @@ class SIRSC_Adons_Images_SEO {
 				$renamed      = '<b class="dashicons dashicons-dismiss"></b>';
 
 				// Translators: %s - path.
-				$change_log = '<ul><li>' . sprintf( __( 'No changes for %s.', 'sirsc' ), $old_path ) . '</li></ul>';
+				$change_log = '<ul><li>' . sprintf( __( 'No changes for %s.', 'sirsc' ), esc_html( $old_path ) ) . '</li></ul>';
 
 				if ( $old_path === $new_path ) {
 					$renamed = '<b class="dashicons dashicons-yes-alt"></b>';
@@ -344,11 +344,19 @@ class SIRSC_Adons_Images_SEO {
 					if ( $old_path !== $new_path && @rename( $old_path, $new_path ) ) { // phpcs:ignore
 						$new_meta['file'] = $subdir . $new_filename;
 
-						if ( ! empty( $meta['original_image'] ) && $meta['original_image'] !== $meta['file'] ) {
-							$orig_old_path = $basedir . $subdir . $meta['original_image'];
-							$orig_new_path = $basedir . $subdir . $new_filename;
-							@rename( $orig_old_path, $orig_new_path ); // phpcs:ignore
-							$new_meta['original_image'] = $new_filename;
+						if ( ! empty( $meta['original_image'] ) ) {
+							if ( wp_basename( $meta['file'] ) === wp_basename( (string) $meta['original_image'] ) ) {
+								// The original is the main file (the scaled copy was dropped), it follows the main file.
+								$new_meta['original_image'] = $new_filename;
+							} else {
+								// The original is a different file, it keeps its own name (it must not take the name of the renamed main file).
+								$orig_new_name = $filename . '-original.' . $maybe_type['ext'];
+								$orig_old_path = $basedir . $subdir . $meta['original_image'];
+								$orig_new_path = $basedir . $subdir . $orig_new_name;
+								if ( file_exists( $orig_old_path ) && ! file_exists( $orig_new_path ) && @rename( $orig_old_path, $orig_new_path ) ) { // phpcs:ignore
+									$new_meta['original_image'] = $orig_new_name;
+								}
+							}
 						}
 
 						$change_log = '';
@@ -361,18 +369,23 @@ class SIRSC_Adons_Images_SEO {
 									$new_meta['sizes'][ $size ]['file'] = $new_filename;
 
 									++$size_count;
-									$change_log .= '<li class="sirsc_imgseo-toggle is-hidden">' . $old_path . ' -> ' . $new_path . '</li>';
+									$change_log .= '<li class="sirsc_imgseo-toggle is-hidden">' . esc_html( $old_path . ' -> ' . $new_path ) . '</li>';
 								} else {
 									// This is a regular image size.
 									$fname    = $filename . '-' . $image['width'] . 'x' . $image['height'] . '.' . $maybe_type['ext'];
 									$size_old = $basedir . $subdir . $image['file'];
 									$size_new = $basedir . $subdir . $fname;
 									if ( file_exists( $size_old ) ) {
-										@rename( $size_old, $size_new ); // phpcs:ignore
-										do_action( 'sirsc_seo_file_renamed', $id, $size_old, $size_new );
+										if ( $size_old !== $size_new && file_exists( $size_new ) ) {
+											// Never overwrite an existing file (it can belong to another attachment), keep the current name.
+											$fname = $image['file'];
+										} else {
+											@rename( $size_old, $size_new ); // phpcs:ignore
+											do_action( 'sirsc_seo_file_renamed', $id, $size_old, $size_new );
 
-										++$size_count;
-										$change_log .= '<li class="sirsc_imgseo-toggle is-hidden">' . $size_old . ' -> ' . $size_new . '</li>';
+											++$size_count;
+											$change_log .= '<li class="sirsc_imgseo-toggle is-hidden">' . esc_html( $size_old . ' -> ' . $size_new ) . '</li>';
+										}
 									}
 									$new_meta['sizes'][ $size ]['file'] = $fname;
 								}
@@ -389,7 +402,7 @@ class SIRSC_Adons_Images_SEO {
 						}
 						$change_log = '
 						<ul>
-							<li>' . $old_path . ' -> ' . $new_path . $maybe_toggle . '</li>
+							<li>' . esc_html( $old_path . ' -> ' . $new_path ) . $maybe_toggle . '</li>
 							' . $change_log . '
 						</ul>';
 
@@ -600,7 +613,7 @@ class SIRSC_Adons_Images_SEO {
 		if ( ! empty( $rename ) && wp_verify_nonce( $rename, '_sirsc_imgseo_dorename_action' ) ) {
 			if ( current_user_can( 'manage_options' ) ) {
 				$type  = filter_input( INPUT_POST, 'sirsc_imgseo_type', FILTER_DEFAULT );
-				$title = filter_input( INPUT_POST, 'sirsc_imgseo-renamefile-title', FILTER_DEFAULT );
+				$title = sanitize_text_field( (string) filter_input( INPUT_POST, 'sirsc_imgseo-renamefile-title', FILTER_DEFAULT ) );
 				$id    = filter_input( INPUT_POST, 'sirsc_imgseo_id', FILTER_VALIDATE_INT );
 				if ( ! empty( $id ) ) {
 					if ( 'attachment' === $type ) {
@@ -632,26 +645,22 @@ class SIRSC_Adons_Images_SEO {
 	 * Maybe initiate the bulk rename process.
 	 */
 	public static function maybe_bulk_rename_form_execute() {
-		$bulk = filter_input( INPUT_GET, '_sirsc_imgseo_bulk_update', FILTER_DEFAULT, FILTER_REQUIRE_ARRAY );
-		if ( ! empty( $bulk ) ) {
-			self::maybe_bulk_process_form( $bulk );
-		} else {
-			?>
-			<p><?php esc_html_e( 'If you want to start the bulk rename of images, you have to select at least one post type.', 'sirsc' ); ?></p>
-			<hr>
-			<p>
-				<?php esc_html_e( 'For performance and speed reasons it is reccommedned to use the wp-cli commands from your terminal, specially if you have a large set of files. When you run the wp-cli command it will prompt for you to enter the site id (or 1 if you are not using a multi-site) and the post type for which you want to bulk rename the files (separate with , if you have more).', 'sirsc' ); ?>
-				<em>
-					<?php
-					// Translators: %s - example.
-					echo \esc_html( sprintf( __( 'Ex: %s', 'sirsc' ), 'wp sirsc seorename 1 product,product_variation --content-replace=each' ) );
-					?>
-				</em>
-			</p>
-			<pre class="code sirsc-wpcli">wp sirsc seorename</pre>
-			<p><?php esc_html_e( 'Make sure you back up your files and database before running any bulk action, some changes cannot be reverted from the browser.', 'sirsc' ); ?></p>
-			<?php
-		}
+		// The bulk rename is started from the iterator buttons (AJAX with nonce), this screen only informs.
+		?>
+		<p><?php esc_html_e( 'If you want to start the bulk rename of images, you have to select at least one post type.', 'sirsc' ); ?></p>
+		<hr>
+		<p>
+			<?php esc_html_e( 'For performance and speed reasons it is reccommedned to use the wp-cli commands from your terminal, specially if you have a large set of files. When you run the wp-cli command it will prompt for you to enter the site id (or 1 if you are not using a multi-site) and the post type for which you want to bulk rename the files (separate with , if you have more).', 'sirsc' ); ?>
+			<em>
+				<?php
+				// Translators: %s - example.
+				echo \esc_html( sprintf( __( 'Ex: %s', 'sirsc' ), 'wp sirsc seorename 1 product,product_variation --content-replace=each' ) );
+				?>
+			</em>
+		</p>
+		<pre class="code sirsc-wpcli">wp sirsc seorename</pre>
+		<p><?php esc_html_e( 'Make sure you back up your files and database before running any bulk action, some changes cannot be reverted from the browser.', 'sirsc' ); ?></p>
+		<?php
 	}
 
 	/**
@@ -741,7 +750,7 @@ class SIRSC_Adons_Images_SEO {
 
 			<?php
 			if ( ! empty( $option['total'] ) && (int) $option['total'] === (int) $option['processed'] ) {
-				\SIRSC\Helper\the_document_ready_js( \SIRSC\Iterator\button_callback( 'sirsc-is-rename', 'finish' ) . ' sirscIsBulkRenameFinish(\'' . __( 'The identified images were renamed.', 'sirsc' ) . '\');', true );
+				\SIRSC\Helper\the_document_ready_js( \SIRSC\Iterator\button_callback( 'sirsc-is-rename', 'finish' ) . ' sirscIsBulkRenameFinish(\'' . esc_js( __( 'The identified images were renamed.', 'sirsc' ) ) . '\');', true );
 				wp_die();
 				die();
 			} else {

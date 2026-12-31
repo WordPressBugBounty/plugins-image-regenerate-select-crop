@@ -250,7 +250,7 @@ function show_image_single_size_info( $id, $size, $filename = '', $all_size = []
 	$regenerate_button = '<a class="sirsc-regenerate-size button has-icon tiny last" tabindex="0" onclick="sirscSingleRegenerateSize(\'' . $id . '\', \'' . $size . '\');" title="' . \esc_attr__( 'Regenerate', 'sirsc' ) . '"><b class="dashicons dashicons-update"></b></a>';
 
 	$regenerate_input = '
-		<div class="sirsc-small-info-secondary quality"><div>' . \esc_html__( 'Quality', 'sirsc' ) . ' ' . \esc_html__( '(default/custom)', 'sirsc' ) . '</div><div class="sirsc-small-info-secondary as-row no-margin quality action"><div>' . $size_quality . '</div><div><input type="number" name="selected_quality" id="selected_quality' . $idd . '" value="' . $size_quality . '" class="sirsc-size-quality"></div>' . $regenerate_button . '[#DEL#]</div></div>';
+		<div class="sirsc-small-info-secondary quality"><div>' . \esc_html__( 'Default/custom quality', 'sirsc' ) . '</div><div class="sirsc-small-info-secondary as-row no-margin quality action"><div>' . $size_quality . '</div><div><input type="number" name="selected_quality" id="selected_quality' . $idd . '" value="' . $size_quality . '" class="sirsc-size-quality"></div>' . $regenerate_button . '[#DEL#]</div></div>';
 
 	if ( $computed->info->can_be_generated ) {
 		if ( $computed->info->is_native_crop_type ) {
@@ -296,7 +296,7 @@ function show_image_single_size_info( $id, $size, $filename = '', $all_size = []
 	}
 
 	if ( empty( $del ) ) {
-		$del = '<div class="sirsc-delete-size button has-icon tiny disabled"></div>';
+		$del = '<div class="sirsc-delete-size button has-icon tiny disabled"><b class="dashicons dashicons-trash"></b></div>';
 	}
 
 	$action = str_replace( '[#DEL#]', $del, $action );
@@ -1055,7 +1055,7 @@ function attachment_summary( $id, $image = [], $compute = [], $good = [] ) { // 
 		?>
 		<table width="100%" cellpadding="0" cellpadding="0" class="striped fixed sirsc-small-info-table">
 			<tr class="clear">
-				<td width="120" nowrap="nowrap" colspan="2"><?php \esc_html_e( 'Status', 'sirsc' ); ?></td>
+				<td width="130" nowrap="nowrap" colspan="2"><?php \esc_html_e( 'Status', 'sirsc' ); ?></td>
 				<td><?php \esc_html_e( 'File', 'sirsc' ); ?> / <?php \esc_html_e( 'Sub-size info', 'sirsc' ); ?></td>
 				<td width="70" align="right"><?php \esc_html_e( 'File size', 'sirsc' ); ?></td>
 				<td width="46" align="center"></td>
@@ -1077,7 +1077,7 @@ function attachment_summary( $id, $image = [], $compute = [], $good = [] ) { // 
 						<span class="dashicons <?php echo \esc_attr( $v['icon'] ); ?>"></span>
 						<?php echo intval( ++$count ); ?>.
 					</td>
-					<td width="65"><?php echo \esc_attr( $v['hint'] ); ?></td>
+					<td width="70"><?php echo \esc_attr( $v['hint'] ); ?></td>
 					<td>
 						<b><?php echo \esc_attr( $k ); ?></b>
 						<br><?php echo \esc_attr( str_replace( ',', ', ', $v['size'] ) ); ?> <?php echo \wp_kses_post( $fsize ); ?>
@@ -1086,7 +1086,7 @@ function attachment_summary( $id, $image = [], $compute = [], $good = [] ) { // 
 					<td width="70" align="right"><?php echo \esc_attr( $v['filesize'] ); ?></td>
 					<td width="46" align="center">
 						<?php if ( ! substr_count( $v['icon'], 'is-full' ) && ! substr_count( $v['icon'], 'is-original' ) ) : ?>
-							<button onclick="sirscStartDeleteFile('<?php echo (int) $id; ?>', '<?php echo \esc_attr( $k ); ?>', '<?php echo \esc_attr( $v['size'] ); ?>', '<?php echo \esc_attr( $trid ); ?>');" class="button has-icon tiny" title="<?php echo \esc_attr( $delt ); ?>"><b class="dashicons dashicons-trash"></b></button>
+							<button onclick="sirscStartDeleteFile('<?php echo (int) $id; ?>', '<?php echo \esc_attr( \esc_js( $k ) ); ?>', '<?php echo \esc_attr( \esc_js( $v['size'] ) ); ?>', '<?php echo \esc_attr( \esc_js( $trid ) ); ?>');" class="button has-icon tiny" title="<?php echo \esc_attr( $delt ); ?>"><b class="dashicons dashicons-trash"></b></button>
 						<?php else : ?>
 							<b class="dashicons dashicons-trash"></b>
 						<?php endif; ?>
@@ -1209,7 +1209,10 @@ function attachment_listing_summary( $id, $image = [], $wrap = '' ) { // phpcs:i
  */
 function featured_image_usage_hint( $id ) { // phpcs:ignore
 	$info  = \SIRSC::get_featuring_info( (int) $id );
-	$posts = $info['ids'];
+	$posts = array_values( array_filter( (array) $info['ids'], function ( $post_id ) {
+		// Do not disclose the posts that the current user cannot read (drafts, private, trashed).
+		return \current_user_can( 'read_post', (int) $post_id );
+	} ) );
 	if ( empty( $posts ) ) {
 		// Fail-fast, the image is not a featured image.
 		return;
@@ -1501,7 +1504,7 @@ function make_generate_images_crop( $attachment_id = 0, $size = 'thumbnail', $cl
 	foreach ( \SIRSC::$crop_positions as $k => $v ) {
 		$onclick = ( 0 === $attachment_id )
 			? ' data-sirsc-autosubmit="click"'
-			: ' onclick="sirscCropPosition(\'' . $attachment_id . '\', \'' . \esc_attr( $size ) . '\', \'' . \esc_attr( $k ) . '\');"';
+			: ' onclick="sirscCropPosition(\'' . $attachment_id . '\', \'' . \esc_attr( \esc_js( $size ) ) . '\', \'' . \esc_attr( \esc_js( $k ) ) . '\');"';
 
 		$type = ( 0 === $attachment_id ) ? 'radio' : 'checkbox';
 		$name = ( 0 === $attachment_id )
@@ -1790,7 +1793,7 @@ function raw_cleanup_on_request( $start, $type, $cpt ) {// phpcs:ignore
 
 									if ( true === $to_delete ) {
 										$removable = $upls['basedir'] . '/' . $name;
-										if ( file_exists( $removable ) ) {
+										if ( file_exists( $removable ) && \SIRSC::can_delete_generated_file( (int) $id, $removable ) ) {
 											wp_delete_file( $removable );
 											if ( ! file_exists( $removable ) ) {
 												if ( ! empty( $info['match'] ) ) {
@@ -2436,7 +2439,7 @@ function settings_button_size_cleanup( $cpt, $size ) { // phpcs:ignore
 			name="sirsc-settings-submit" value="submit"
 			id="sirsc-cleanup-button-<?php echo \esc_attr( $size ); ?>-cron"
 			title="<?php \esc_attr_e( 'The cron task has been scheduled.', 'sirsc' ); ?>"
-			onclick="sirscStartCleanupSize( 'start', '<?php echo \esc_attr( $size ); ?>', '<?php echo \esc_attr( $cpt ); ?>' );">
+			onclick="sirscStartCleanupSize( 'start', '<?php echo \esc_attr( \esc_js( $size ) ); ?>', '<?php echo \esc_attr( \esc_js( $cpt ) ); ?>' );">
 			<span class="dashicons dashicons-admin-generic"></span>
 		</button>
 		<?php
@@ -2448,7 +2451,7 @@ function settings_button_size_cleanup( $cpt, $size ) { // phpcs:ignore
 		name="sirsc-settings-submit" value="submit"
 		id="sirsc-cleanup-button-<?php echo \esc_attr( $size ); ?>"
 		title="<?php \esc_attr_e( 'Cleanup', 'sirsc' ); ?>"
-		onclick="sirscStartCleanupSize( 'start', '<?php echo \esc_attr( $size ); ?>', '<?php echo \esc_attr( $cpt ); ?>' );">
+		onclick="sirscStartCleanupSize( 'start', '<?php echo \esc_attr( \esc_js( $size ) ); ?>', '<?php echo \esc_attr( \esc_js( $cpt ) ); ?>' );">
 		<span class="dashicons dashicons-no"></span>
 		<?php \esc_html_e( 'Cleanup', 'sirsc' ); ?>
 	</button>
@@ -2484,7 +2487,7 @@ function settings_button_size_regenerate( $cpt, $size ) { // phpcs:ignore
 			name="sirsc-settings-submit" value="submit"
 			id="sirsc-regenerate-button-<?php echo \esc_attr( $size ); ?>-cron"
 			title="<?php \esc_attr_e( 'The cron task has been scheduled.', 'sirsc' ); ?>"
-			onclick="sirscStartRegenerateSize( 'start', '<?php echo \esc_attr( $size ); ?>', '<?php echo \esc_attr( $cpt ); ?>' );">
+			onclick="sirscStartRegenerateSize( 'start', '<?php echo \esc_attr( \esc_js( $size ) ); ?>', '<?php echo \esc_attr( \esc_js( $cpt ) ); ?>' );">
 			<span class="dashicons dashicons-admin-generic"></span>
 		</button>
 		<?php
@@ -2496,7 +2499,7 @@ function settings_button_size_regenerate( $cpt, $size ) { // phpcs:ignore
 			class="button has-icon tiny <?php echo \esc_attr( $cl_resume ); ?>"
 			id="sirsc-resume-button-<?php echo \esc_attr( $size ); ?>"
 			name="sirsc-settings-submit" value="submit"
-			onclick="sirscStartRegenerateSize( 'resume', '<?php echo \esc_attr( $size ); ?>', '<?php echo \esc_attr( $cpt ); ?>' );">
+			onclick="sirscStartRegenerateSize( 'resume', '<?php echo \esc_attr( \esc_js( $size ) ); ?>', '<?php echo \esc_attr( \esc_js( $cpt ) ); ?>' );">
 			<span class="dashicons dashicons-controls-play"></span>
 			<?php \esc_html_e( 'Resume', 'sirsc' ); ?>
 		</button>
@@ -2504,7 +2507,7 @@ function settings_button_size_regenerate( $cpt, $size ) { // phpcs:ignore
 		<button type="button" class="button has-icon tiny button-primary"
 			name="sirsc-settings-submit" value="submit"
 			id="sirsc-regenerate-button-<?php echo \esc_attr( $size ); ?>"
-			onclick="sirscStartRegenerateSize( 'start', '<?php echo \esc_attr( $size ); ?>', '<?php echo \esc_attr( $cpt ); ?>' );">
+			onclick="sirscStartRegenerateSize( 'start', '<?php echo \esc_attr( \esc_js( $size ) ); ?>', '<?php echo \esc_attr( \esc_js( $cpt ) ); ?>' );">
 			<span class="dashicons dashicons-update"></span>
 			<?php \esc_html_e( 'Regenerate All', 'sirsc' ); ?>
 		</button>
@@ -2540,7 +2543,7 @@ function settings_button_raw_cleanup( $cpt, $type ) { // phpcs:ignore
 		<button type="button" class="button has-icon tiny <?php echo \esc_attr( $cron_class ); ?>"
 			name="sirsc-settings-submit" id="sirsc-raw-cleanup-button-<?php echo \esc_attr( $type ); ?>-cron"
 			value="submit" title="<?php \esc_attr_e( 'The cron task has been scheduled.', 'sirsc' ); ?>"
-			onclick="sirscStartRawCleanup( 'start', '<?php echo \esc_attr( $type ); ?>', '<?php echo \esc_attr( $cpt ); ?>' );">
+			onclick="sirscStartRawCleanup( 'start', '<?php echo \esc_attr( \esc_js( $type ) ); ?>', '<?php echo \esc_attr( \esc_js( $cpt ) ); ?>' );">
 			<span class="dashicons dashicons-admin-generic"></span>
 		</button>
 		<?php
@@ -2548,7 +2551,7 @@ function settings_button_raw_cleanup( $cpt, $type ) { // phpcs:ignore
 	?>
 	<button type="button" name="sirsc-settings-submit"
 		id="sirsc-raw-cleanup-button-<?php echo \esc_attr( $type ); ?>" value="submit" class="button has-icon tiny <?php echo \esc_attr( $size_class ); ?>"
-		onclick="sirscStartRawCleanup( 'start', '<?php echo \esc_attr( $type ); ?>', '<?php echo \esc_attr( $cpt ); ?>' );"
+		onclick="sirscStartRawCleanup( 'start', '<?php echo \esc_attr( \esc_js( $type ) ); ?>', '<?php echo \esc_attr( \esc_js( $cpt ) ); ?>' );"
 		title="<?php echo \esc_attr( $size_text ); ?>">
 		<span class="dashicons dashicons-trash"></span>
 		<?php echo \esc_html( $size_text ); ?>

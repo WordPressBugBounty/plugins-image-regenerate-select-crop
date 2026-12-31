@@ -106,10 +106,10 @@ class SIRSC_Adons_API {
 		$error = '';
 		if ( ! empty( $errors ) ) {
 			$error  = 'ERROR: ';
-			$error .= ! empty( $errors->license_key ) ? implode( ' ', $errors->license_key ) : '';
+			$error .= ! empty( $errors->license_key ) ? implode( ' ', array_map( 'strval', (array) $errors->license_key ) ) : '';
 			$error .= ! empty( $error ) ? ' ' : '';
-			$error .= ! empty( $errors->activation_id ) ? implode( ' ', $errors->activation_id ) : '';
-			$error  = '<div class="sirsc-message error">' . trim( $error ) . '</div>';
+			$error .= ! empty( $errors->activation_id ) ? implode( ' ', array_map( 'strval', (array) $errors->activation_id ) ) : '';
+			$error  = '<div class="sirsc-message error">' . esc_html( trim( $error ) ) . '</div>';
 		}
 
 		// The adon stays activated (the user choice), but it is not available without a valid license.
@@ -143,10 +143,10 @@ class SIRSC_Adons_API {
 				self::update_adon_property( $slug, 'activation_response', $rez->data );
 				if ( ! empty( $rez->data->status ) && 'active' === $rez->data->status ) {
 					self::update_adon_property( $slug, 'available', true );
-					self::update_adon_property( $slug, 'key_message', '<div class="sirsc-message success">' . $rez->message . '</div>' );
+					self::update_adon_property( $slug, 'key_message', '<div class="sirsc-message success">' . esc_html( (string) $rez->message ) . '</div>' );
 					self::update_adon_property( $slug, 'key_error', '' );
 				} else {
-					self::update_adon_property( $slug, 'key_message', '<div class="sirsc-message warning">' . $rez->message . '</div>' );
+					self::update_adon_property( $slug, 'key_message', '<div class="sirsc-message warning">' . esc_html( (string) $rez->message ) . '</div>' );
 				}
 			}
 		}
@@ -176,7 +176,7 @@ class SIRSC_Adons_API {
 			if ( ! empty( $rez->data ) ) {
 				if ( ! empty( $rez->data->status ) && 'active' === $rez->data->status ) {
 					self::update_adon_property( $slug, 'available', true );
-					self::update_adon_property( $slug, 'key_message', '<div class="sirsc-message success">' . $rez->message . '</div>' );
+					self::update_adon_property( $slug, 'key_message', '<div class="sirsc-message success">' . esc_html( (string) $rez->message ) . '</div>' );
 					self::update_adon_property( $slug, 'key_error', '' );
 					return;
 				}

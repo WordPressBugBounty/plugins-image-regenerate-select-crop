@@ -137,7 +137,7 @@ the_info_text( 'info_regenerate', \__( 'This option allows you to regenerate the
 					class="<?php echo \esc_attr( $clon ); ?>">
 					<td class="option-ignore" data-colname="<?php \esc_attr_e( 'Ignore', 'sirsc' ); ?>">
 						<label class="label-row as-title">
-							<input type="checkbox" name="sirsc[global_ignore][<?php echo \esc_attr( $k ); ?>]" id="sirsc_global_ignore_<?php echo \esc_attr( $k ); ?>" value="<?php echo \esc_attr( $k ); ?>" <?php \checked( 1, $use['is_ignored'] ); ?> data-sirsc-autosubmit="change" onchange="sirscToggleRowClass( '<?php echo \esc_attr( $tr_id ); ?>', 'row-ignore' );" />
+							<input type="checkbox" name="sirsc[global_ignore][<?php echo \esc_attr( $k ); ?>]" id="sirsc_global_ignore_<?php echo \esc_attr( $k ); ?>" value="<?php echo \esc_attr( $k ); ?>" <?php \checked( 1, $use['is_ignored'] ); ?> data-sirsc-autosubmit="change" onchange="sirscToggleRowClass( '<?php echo \esc_attr( \esc_js( $tr_id ) ); ?>', 'row-ignore' );" />
 							<?php \esc_html_e( 'global ignore', 'sirsc' ); ?>
 						</label>
 					</td>
@@ -163,13 +163,13 @@ the_info_text( 'info_regenerate', \__( 'This option allows you to regenerate the
 					</td>
 					<td class="option-original" data-colname="<?php \esc_attr_e( 'Force original', 'sirsc' ); ?>">
 						<label class="label-row as-title">
-							<input type="radio" name="sirsc[force_original]" id="sirsc_force_original_<?php echo \esc_attr( $k ); ?>" value="<?php echo \esc_attr( $k ); ?>" <?php \checked( 1, $use['is_forced'] ); ?> data-sirsc-autosubmit="change" onchange="sirscToggleRowClass( '<?php echo \esc_attr( $tr_id ); ?>', 'row-original' );">
+							<input type="radio" name="sirsc[force_original]" id="sirsc_force_original_<?php echo \esc_attr( $k ); ?>" value="<?php echo \esc_attr( $k ); ?>" <?php \checked( 1, $use['is_forced'] ); ?> data-sirsc-autosubmit="change" onchange="sirscToggleRowClass( '<?php echo \esc_attr( \esc_js( $tr_id ) ); ?>', 'row-original' );">
 							<?php \esc_html_e( 'force original', 'sirsc' ); ?>
 						</label>
 					</td>
 					<td class="option-exclude" data-colname="<?php \esc_attr_e( 'Hide Preview', 'sirsc' ); ?>">
 						<label class="label-row as-title">
-							<input type="checkbox" name="sirsc[exclude_size][<?php echo \esc_attr( $k ); ?>]" id="sirsrc_exclude_size_<?php echo \esc_attr( $k ); ?>" value="<?php echo \esc_attr( $k ); ?>" <?php \checked( 1, $use['is_checked'] ); ?> data-sirsc-autosubmit="change" onchange="sirscToggleRowClass( '<?php echo \esc_attr( $tr_id ); ?>', 'row-hide' );">
+							<input type="checkbox" name="sirsc[exclude_size][<?php echo \esc_attr( $k ); ?>]" id="sirsrc_exclude_size_<?php echo \esc_attr( $k ); ?>" value="<?php echo \esc_attr( $k ); ?>" <?php \checked( 1, $use['is_checked'] ); ?> data-sirsc-autosubmit="change" onchange="sirscToggleRowClass( '<?php echo \esc_attr( \esc_js( $tr_id ) ); ?>', 'row-hide' );">
 							<?php \esc_html_e( 'hide', 'sirsc' ); ?>
 						</label>
 

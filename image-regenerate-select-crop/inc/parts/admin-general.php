@@ -70,6 +70,16 @@ namespace SIRSC\Admin;
 	</label>
 	<?php the_info_text( 'info_bulk_actions_descending', \__( 'This option allows you to run the bulk cleanup and bulk regenerate actions starting from the most recent files you have in the media library until the most old image is found. This is useful if you know when you can pause/stop the bulk actions, for example when you already run the bulk actions for older files and you only need to run this for more recent uploads.<hr>By default, the bulk actions will run from the oldest to the newest files.', 'sirsc' ) ); ?>
 
+	<?php if ( \function_exists( 'wp_is_client_side_media_processing_enabled' ) ) : ?>
+		<label class="label-row small-gap">
+			<input type="checkbox" name="sirsc[disable_client_side_media]" id="sirsc_disable_client_side_media"
+				<?php \checked( true, ! empty( $settings['disable_client_side_media'] ) ); ?> <?php setting_is_readonly( 'disable_client_side_media' ); ?> data-sirsc-autosubmit="change">
+			<?php \esc_html_e( 'disable the client-side media processing', 'sirsc' ); ?>
+			<?php the_info_icon( 'info_disable_client_side_media', 'last' ); ?>
+		</label>
+		<?php the_info_text( 'info_disable_client_side_media', \__( 'Since WordPress 7.1, the browser can generate the image sub-sizes before sending them to the server. When this option is on, the client-side processing is turned off and the sub-sizes are generated on the server, with the plugin settings and rules, the same as for any other upload route.', 'sirsc' ) ); ?>
+	<?php endif; ?>
+
 	<label class="label-row small-gap">
 		<input type="checkbox" name="sirsc[leave_settings_behind]" id="sirsc_leave_settings_behind"
 			<?php \checked( true, $settings['leave_settings_behind'] ); ?> <?php setting_is_readonly( 'leave_settings_behind' ); ?> data-sirsc-autosubmit="change">

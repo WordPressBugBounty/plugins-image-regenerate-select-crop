@@ -93,7 +93,12 @@ function image_downsize_placeholder_force_global( $f, $id, $s ) { // phpcs:ignor
 		$s = implode( 'x', $s );
 	}
 
-	$url  = get_placeholder_url_for_subsize( $s );
+	$url = get_placeholder_url_for_subsize( $s );
+	if ( empty( $url ) ) {
+		// Fail-fast, there is no placeholder (e.g. the folder is not writable).
+		return $f;
+	}
+
 	$size = \SIRSC::get_all_image_sizes( $s );
 	return [ $url, $size['width'] ?? 0, $size['height'] ?? 0, true ];
 }
@@ -253,6 +258,12 @@ function get_placeholder_url_for_subsize( $size, $update = false, $execute = fal
 		}
 	}
 
+	// The size becomes a file name (it can come from a block attribute), keep only the characters of a size name.
+	$size = preg_replace( '/[^A-Za-z0-9_\-]/', '', (string) $size );
+	if ( '' === $size ) {
+		$size = 'full';
+	}
+
 	$dest = realpath( SIRSC_PLACEHOLDER_DIR ) . '/' . $size . '.svg';
 	$url  = \esc_url( SIRSC_PLACEHOLDER_URL . '/' . $size . '.svg' );
 	if ( file_exists( $dest ) && ! $update ) {
@@ -317,34 +328,11 @@ function placeholder_url( $sizes, $dest, $dest_url = '', $selected = '', $altern
 	}
 
 	if ( ! \wp_is_writable( SIRSC_PLACEHOLDER_DIR ) ) {
-		// By default set the dummy, the folder is not writtable.
-		return make_placeholder_dummy( $dest, $name, $text, $width, $height );
+		// The folder is not writable and the placeholder is not requested from an external service (the visitors' data stays on the site).
+		return '';
 	}
 
 	return make_placeholder_svg( $dest, $name, $text, $width, $height );
-}
-
-/**
- * Make placeholder url.
- *
- * @param  string $dest   Images destination.
- * @param  string $name   Subsize name.
- * @param  string $text   Placeholder text.
- * @param  int    $width  Image width.
- * @param  int    $height Image height.
- * @return string
- */
-function make_placeholder_dummy( $dest , $name = '', $text = '', $width = 0, $height = 0 ) { // phpcs:ignore
-	$color      = \SIRSC\Helper\string2color( $name . $text );
-	$is_light   = \SIRSC\Helper\is_light_color( $color );
-	$color      = str_replace( '#', '', $color );
-	$text_color = $is_light ? '000' : 'fff';
-
-	if ( $name !== $text ) {
-		$text = $name . ' (' . $text . ')';
-	}
-
-	return 'https://dummyimage.com/' . $width . 'x' . $height . '/' . $color . '/' . $text_color . '/jpeg?text=' . rawurlencode( '  ' . trim( $text ) . ' ' );
 }
 
 /**
@@ -482,7 +470,8 @@ function image_block_placeholder( $block_content, $block = [] ) { // phpcs:ignor
  * @return \WP_REST_Response
  */
 function rest_attachment_placeholder( $response, $post = null ) { // phpcs:ignore
-	if ( empty( \SIRSC::$settings['placeholders']['only_missing'] ) || ! $response instanceof \WP_REST_Response || empty( $post->ID ) ) {
+	$mode = placeholders_mode();
+	if ( '' === $mode || ! $response instanceof \WP_REST_Response || empty( $post->ID ) ) {
 		// Fail-fast.
 		return $response;
 	}
@@ -497,29 +486,74 @@ function rest_attachment_placeholder( $response, $post = null ) { // phpcs:ignor
 
 	$upload_dir = \wp_upload_dir();
 	$base_url   = preg_replace( '#^https?:#i', '', $upload_dir['baseurl'] );
-	$missing    = function ( $url ) use ( $upload_dir, $base_url ) {
+	// The placeholder of an image (the existing ones as well, with "force global") or of a missing file ("only missing"). It carries the signed
+	// original URL, so if the editor puts it in the content (selected image, upload), the original URL is restored when the post is saved.
+	$swap = function ( $url, $name ) use ( $upload_dir, $base_url, $mode ) {
 		$no_scheme = preg_replace( '#^https?:#i', '', strtok( (string) $url, '?#' ) );
 		if ( 0 !== strpos( $no_scheme, $base_url . '/' ) ) {
-			return false;
+			return '';
 		}
 		$relative = rawurldecode( substr( $no_scheme, strlen( $base_url ) ) );
-		return false === strpos( $relative, '..' ) && ! file_exists( $upload_dir['basedir'] . $relative );
+		if ( false !== strpos( $relative, '..' ) || ( 'only_missing' === $mode && file_exists( $upload_dir['basedir'] . $relative ) ) ) {
+			return '';
+		}
+		$placeholder = get_placeholder_url_for_subsize( $name );
+		return ! empty( $placeholder ) ? $placeholder . '?sirsc-src=' . source_token( $url ) : '';
 	};
 
 	$changed = false;
 	if ( ! empty( $data['media_details']['sizes'] ) && is_array( $data['media_details']['sizes'] ) ) {
 		foreach ( $data['media_details']['sizes'] as $name => $info ) {
-			if ( ! empty( $info['source_url'] ) && $missing( $info['source_url'] ) ) {
-				$placeholder = get_placeholder_url_for_subsize( $name );
-				if ( ! empty( $placeholder ) ) {
-					$data['media_details']['sizes'][ $name ]['source_url'] = $placeholder;
-					$changed = true;
-				}
+			$placeholder = ! empty( $info['source_url'] ) ? $swap( $info['source_url'], $name ) : '';
+			if ( ! empty( $placeholder ) ) {
+				$data['media_details']['sizes'][ $name ]['source_url'] = $placeholder;
+				$changed = true;
 			}
 		}
 	}
-	if ( ! empty( $data['source_url'] ) && $missing( $data['source_url'] ) ) {
-		$placeholder = get_placeholder_url_for_subsize( 'full' );
+
+	// The sizes that the settings and rules allow for this image but that were not generated (not in the metadata) are missing as well: the blocks
+	// (cover, image, featured image) ask the media record for the size they use, and the size selector lists only the sizes that the record has.
+	$meta = \wp_get_attachment_metadata( $post->ID );
+	if ( ! empty( $meta['file'] ) && ! empty( $meta['width'] ) && ! empty( $meta['height'] ) && ! empty( $data['source_url'] ) ) {
+		\SIRSC::load_settings_for_post_id( (int) $post->ID );
+		$full_url = (string) $data['source_url'];
+		$ext      = pathinfo( $full_url, PATHINFO_EXTENSION );
+		foreach ( \SIRSC::get_all_image_sizes_plugin( '', true ) as $name => $info ) {
+			if ( ! empty( $data['media_details']['sizes'][ $name ] ) || ( empty( $info['width'] ) && empty( $info['height'] ) ) ) {
+				continue;
+			}
+			$fits = ! empty( $info['crop'] )
+				? $meta['width'] >= (int) $info['width'] && $meta['height'] >= (int) $info['height']
+				: ( empty( $info['width'] ) || $meta['width'] >= (int) $info['width'] ) && ( ! empty( $info['width'] ) || $meta['height'] >= (int) $info['height'] );
+			if ( ! $fits ) {
+				continue;
+			}
+
+			$dims = ! empty( $info['crop'] )
+				? [ (int) $info['width'], (int) $info['height'] ]
+				: \wp_constrain_dimensions( (int) $meta['width'], (int) $meta['height'], (int) $info['width'], (int) $info['height'] );
+
+			// The URL that the file would have, so the post keeps it if the placeholder gets in the content.
+			$expected    = preg_replace( '/\.' . preg_quote( $ext, '/' ) . '$/', '-' . (int) $dims[0] . 'x' . (int) $dims[1] . '.' . $ext, $full_url );
+			$placeholder = get_placeholder_url_for_subsize( $name );
+			if ( empty( $placeholder ) ) {
+				continue;
+			}
+
+			$data['media_details']['sizes'][ $name ] = [
+				'file'       => \wp_basename( $expected ),
+				'width'      => (int) $dims[0],
+				'height'     => (int) $dims[1],
+				'mime_type'  => 'image/svg+xml',
+				'source_url' => $placeholder . '?sirsc-src=' . source_token( $expected ),
+			];
+			$changed                                 = true;
+		}
+	}
+
+	if ( ! empty( $data['source_url'] ) ) {
+		$placeholder = $swap( $data['source_url'], 'full' );
 		if ( ! empty( $placeholder ) ) {
 			$data['source_url'] = $placeholder;
 			$changed            = true;
@@ -531,6 +565,19 @@ function rest_attachment_placeholder( $response, $post = null ) { // phpcs:ignor
 	}
 
 	return $response;
+}
+
+/**
+ * The placeholders mode that applies in the editor REST responses: `force_global` (the placeholders of all the images), `only_missing` (the
+ * placeholders of the images whose file does not exist) or an empty string (off).
+ *
+ * @return string
+ */
+function placeholders_mode() {
+	if ( ! empty( \SIRSC::$settings['placeholders']['force_global'] ) ) {
+		return 'force_global';
+	}
+	return ! empty( \SIRSC::$settings['placeholders']['only_missing'] ) ? 'only_missing' : '';
 }
 
 /**
@@ -556,7 +603,8 @@ function register_rest_post_placeholders() {
  * @return \WP_REST_Response
  */
 function rest_post_placeholder( $response, $post = null, $request = null ) { // phpcs:ignore
-	if ( empty( \SIRSC::$settings['placeholders']['only_missing'] ) || ! $response instanceof \WP_REST_Response || empty( $post->ID ) ) {
+	$mode = placeholders_mode();
+	if ( '' === $mode || ! $response instanceof \WP_REST_Response || empty( $post->ID ) ) {
 		// Fail-fast.
 		return $response;
 	}
@@ -569,7 +617,7 @@ function rest_post_placeholder( $response, $post = null, $request = null ) { // 
 		return $response;
 	}
 
-	$content = content_images_to_placeholders( $data['content']['raw'] );
+	$content = content_images_to_placeholders( $data['content']['raw'], $mode );
 	if ( $content !== $data['content']['raw'] ) {
 		$data['content']['raw'] = $content;
 		$response->set_data( $data );
@@ -579,30 +627,28 @@ function rest_post_placeholder( $response, $post = null, $request = null ) { // 
 }
 
 /**
- * Replace the sources of the images that do not exist (in the uploads folder) with the placeholder of their size.
+ * Replace the image URLs of the uploads folder from the content (the image sources, the block attributes, the styles, so the block markup and
+ * attributes stay consistent in the editor) with the placeholder of their size: all of them with "force global", only the ones whose file does
+ * not exist with "only missing".
  *
  * @param  string $content The content.
+ * @param  string $mode    The mode (only_missing|force_global).
  * @return string
  */
-function content_images_to_placeholders( $content ) {
-	if ( false === stripos( $content, '<img' ) ) {
+function content_images_to_placeholders( $content, $mode = 'only_missing' ) {
+	$upload_dir = \wp_upload_dir();
+	$base_url   = preg_replace( '#^https?:#i', '', $upload_dir['baseurl'] );
+	if ( false === strpos( $content, substr( $base_url, 2 ) ) ) {
 		return $content;
 	}
 
-	$upload_dir = \wp_upload_dir();
-	$base_url   = preg_replace( '#^https?:#i', '', $upload_dir['baseurl'] );
-
 	return preg_replace_callback(
-		'/(<img\b[^>]*?\bsrc=)("|\')([^"\']+)\2/i',
-		function ( $m ) use ( $upload_dir, $base_url ) {
-			$file_url  = html_entity_decode( $m[3], ENT_QUOTES, 'UTF-8' );
-			$no_scheme = preg_replace( '#^https?:#i', '', strtok( $file_url, '?#' ) );
-			if ( 0 !== strpos( $no_scheme, $base_url . '/' ) ) {
-				return $m[0];
-			}
-			$relative = rawurldecode( substr( $no_scheme, strlen( $base_url ) ) );
-			$path     = $upload_dir['basedir'] . $relative;
-			if ( false !== strpos( $relative, '..' ) || file_exists( $path ) ) {
+		'#(?:https?:)?' . preg_quote( $base_url, '#' ) . '/[^\s"\'<>()\\\\?\#]+\.(?:jpe?g|png|gif|webp|avif|bmp)#i',
+		function ( $m ) use ( $upload_dir, $base_url, $mode ) {
+			$no_scheme = preg_replace( '#^https?:#i', '', $m[0] );
+			$relative  = rawurldecode( substr( $no_scheme, strlen( $base_url ) ) );
+			$path      = $upload_dir['basedir'] . $relative;
+			if ( false !== strpos( $relative, '..' ) || ( 'only_missing' === $mode && file_exists( $path ) ) ) {
 				return $m[0];
 			}
 
@@ -615,15 +661,58 @@ function content_images_to_placeholders( $content ) {
 				return $m[0];
 			}
 
-			return $m[1] . $m[2] . \esc_url( $placeholder ) . '?sirsc-src=' . rtrim( strtr( base64_encode( $m[3] ), '+/', '-_' ), '=' ) . $m[2]; // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- not an obfuscation, a reversible URL-safe token.
+			return \esc_url( $placeholder ) . '?sirsc-src=' . source_token( $m[0] );
 		},
 		$content
 	);
 }
 
 /**
+ * Make the token that carries the original source of an image that got a placeholder in the editor: the URL-safe base64 of the URL, a dot, and a
+ * signature of the URL made with the site salts, so only the tokens made by this site are restored when the post is saved.
+ *
+ * @param  string $source The original source.
+ * @return string
+ */
+function source_token( $source ) {
+	return rtrim( strtr( base64_encode( $source ), '+/', '-_' ), '=' ) . '.' . substr( \wp_hash( 'sirsc-src|' . $source, 'auth' ), 0, 20 ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- not an obfuscation, a reversible URL-safe token.
+}
+
+/**
+ * Return the original source from a token made by source_token(), or an empty string if the token was not made by this site or the decoded
+ * value is not a plain URL of the uploads folder.
+ *
+ * @param  string $token The token.
+ * @return string
+ */
+function source_from_token( $token ) {
+	$parts = explode( '.', (string) $token );
+	if ( 2 !== count( $parts ) || '' === $parts[0] ) {
+		return '';
+	}
+
+	$source = base64_decode( strtr( $parts[0], '-_', '+/' ), true ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode
+	if ( ! is_string( $source ) || '' === $source || ! hash_equals( substr( \wp_hash( 'sirsc-src|' . $source, 'auth' ), 0, 20 ), $parts[1] ) ) {
+		return '';
+	}
+
+	// Defense in depth, whatever is signed, only a plain URL from the uploads folder goes back in the content (no quotes, tags, spaces or slashes that could close the attribute).
+	if ( preg_match( '/[\s"\'<>`\\\\]/', $source ) ) {
+		return '';
+	}
+	$upload_dir = \wp_upload_dir();
+	$base_url   = preg_replace( '#^https?:#i', '', $upload_dir['baseurl'] );
+	$no_scheme  = preg_replace( '#^https?:#i', '', $source );
+	if ( 0 !== strpos( $no_scheme, $base_url . '/' ) || false !== strpos( $source, '..' ) ) {
+		return '';
+	}
+
+	return $source;
+}
+
+/**
  * Restore the original sources of the images that the editor got with the placeholders (see content_images_to_placeholders()), before the
- * post is saved.
+ * post is saved. Only the signed tokens made by this site are restored, and only with a plain URL of the uploads folder.
  *
  * @param  array $data The slashed post data.
  * @return array
@@ -634,10 +723,10 @@ function restore_missing_images_on_save( $data ) {
 	}
 
 	$data['post_content'] = preg_replace_callback(
-		'#[^"\'\s<>]*assets/placeholders/[A-Za-z0-9_x.-]+\.svg(?:\?|&\#0?38;|&amp;)sirsc-src=([A-Za-z0-9_-]+)#',
+		'#[^"\'\s<>]*assets/placeholders/[A-Za-z0-9_x.-]+\.svg(?:\?|&\#0?38;|&amp;)sirsc-src=([A-Za-z0-9_-]+\.[a-f0-9]{20})#',
 		function ( $m ) {
-			$original = base64_decode( strtr( $m[1], '-_', '+/' ) ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode
-			return ( false !== $original && '' !== $original ) ? $original : $m[0];
+			$original = source_from_token( $m[1] );
+			return '' !== $original ? $original : $m[0];
 		},
 		$data['post_content']
 	);

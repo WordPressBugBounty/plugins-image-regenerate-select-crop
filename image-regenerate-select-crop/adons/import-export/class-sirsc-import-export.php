@@ -125,13 +125,17 @@ class SIRSC_Adons_Import_Export {
 	}
 
 	/**
-	 * Check if a value is or contains an object (the options of the plugin are only scalars and arrays).
+	 * Check if a value is or contains an object or a serialized string (the options of the plugin are only scalars and arrays).
 	 *
 	 * @param  mixed $value The value.
 	 * @return bool
 	 */
 	public static function contains_object( $value ): bool {
 		if ( is_object( $value ) ) {
+			return true;
+		}
+		if ( is_string( $value ) && is_serialized( $value ) ) {
+			// The options are read with `maybe_unserialize`, a serialized string would be turned into an object later.
 			return true;
 		}
 		if ( is_array( $value ) ) {
@@ -230,7 +234,7 @@ class SIRSC_Adons_Import_Export {
 				if ( ! empty( $value['name'] ) && is_scalar( $value['name'] )
 					&& ( ! empty( $value['width'] ) || ! empty( $value['height'] ) ) ) {
 					$crop     = ( ! empty( $value['crop'] ) ) ? 'true' : 'false';
-					$snippet .= PHP_EOL . '			add_image_size( \'' . $value['name'] . '\', ' . (int) $value['width'] . ', ' . (int) $value['height'] . ', ' . $crop . ' );';
+					$snippet .= PHP_EOL . '			add_image_size( ' . "'" . sanitize_key( (string) $value['name'] ) . "'" . ', ' . (int) $value['width'] . ', ' . (int) $value['height'] . ', ' . $crop . ' );';
 				}
 			}
 

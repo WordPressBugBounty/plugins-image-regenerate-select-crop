@@ -40,7 +40,7 @@ function sirsc_call_end() {
  * Verify that the AJAX call is legit for options managers.
  *
  * @param string $type      Type of request (get|post).
- * @param string $condition Type of role condition (full|user).
+ * @param string $condition Type of role condition (full = the options managers or, when enabled, the users that can upload files; user = any logged-in user; admin = only the options managers, for the site-wide actions).
  * @param string $verify    Which nonce to verify.
  */
 function verify_ajax_call_nonce( string $type = 'get', string $condition = 'full', string $verify = 'sirsc-ajax-actions' ) {
@@ -48,7 +48,9 @@ function verify_ajax_call_nonce( string $type = 'get', string $condition = 'full
 	$nonce     = filter_input( 'get' === $type ? INPUT_GET : INPUT_POST, 'verify', FILTER_DEFAULT );
 	$allow_cap = ! empty( \SIRSC::$settings['actions_for_upload_cap'] ) ? 'upload_files' : 'manage_options';
 
-	if ( empty( $nonce ) || ! \is_user_logged_in() || ( 'full' === $condition && ! \current_user_can( $allow_cap ) ) ) {
+	if ( empty( $nonce ) || ! \is_user_logged_in()
+		|| ( 'full' === $condition && ! \current_user_can( $allow_cap ) )
+		|| ( 'admin' === $condition && ! \current_user_can( 'manage_options' ) ) ) {
 		\wp_die( \esc_html__( 'Action not allowed.', 'sirsc' ), \esc_html__( 'Security Breach', 'sirsc' ) );
 	}
 
@@ -66,6 +68,27 @@ function verify_ajax_call_nonce( string $type = 'get', string $condition = 'full
  */
 function clean_size_param( $value ): string {
 	return (string) preg_replace( '/[^A-Za-z0-9_\-,\*]/', '', (string) $value );
+}
+
+/**
+ * Clean a post type parameter coming from a request.
+ *
+ * @param  mixed $value Raw value.
+ * @return string
+ */
+function clean_cpt_param( $value ): string {
+	return \sanitize_key( (string) $value );
+}
+
+/**
+ * Clean the log name coming from a request: only the known logs are allowed (the name is part of a file path).
+ *
+ * @param  mixed $value Raw value.
+ * @return string
+ */
+function clean_log_param( $value ): string {
+	$value = (string) $value;
+	return in_array( $value, [ 'tracer', 'bulk', 'main', 'seo-images' ], true ) ? $value : '';
 }
 
 /**
@@ -136,11 +159,11 @@ function file_belongs_to_attachment( $id, $fname ): bool {
  * AJAX handler for regenerating all the files for an image size.
  */
 function bulk_regenerate() {
-	verify_ajax_call_nonce();
+	verify_ajax_call_nonce( 'get', 'admin' );
 
-	$start = filter_input( INPUT_GET, 'start', FILTER_DEFAULT );
+	$start = clean_element_id_param( filter_input( INPUT_GET, 'start', FILTER_DEFAULT ) );
 	$size  = clean_size_param( filter_input( INPUT_GET, 'size', FILTER_DEFAULT ) );
-	$cpt   = filter_input( INPUT_GET, 'cpt', FILTER_DEFAULT );
+	$cpt   = clean_cpt_param( filter_input( INPUT_GET, 'cpt', FILTER_DEFAULT ) );
 	if ( ! empty( $size ) ) {
 		if ( ! empty( \SIRSC::$use_cron ) ) {
 			\SIRSC\Cron\assess_task( 'regenerate_image_sizes_on_request', [
@@ -158,9 +181,9 @@ function bulk_regenerate() {
  * AJAX handler for canceling the cron tasks.
  */
 function cancel_cron_task() {
-	verify_ajax_call_nonce();
+	verify_ajax_call_nonce( 'get', 'admin' );
 
-	$hook = filter_input( INPUT_GET, 'hook', FILTER_DEFAULT );
+	$hook = clean_element_id_param( filter_input( INPUT_GET, 'hook', FILTER_DEFAULT ) );
 	if ( ! empty( $hook ) ) {
 		\SIRSC\Cron\cancel_task( $hook );
 	}
@@ -171,11 +194,11 @@ function cancel_cron_task() {
  * AJAX handler for cleanup all the files for an image size.
  */
 function bulk_cleanup() {
-	verify_ajax_call_nonce();
+	verify_ajax_call_nonce( 'get', 'admin' );
 
-	$start = filter_input( INPUT_GET, 'start', FILTER_DEFAULT );
+	$start = clean_element_id_param( filter_input( INPUT_GET, 'start', FILTER_DEFAULT ) );
 	$size  = clean_size_param( filter_input( INPUT_GET, 'size', FILTER_DEFAULT ) );
-	$cpt   = filter_input( INPUT_GET, 'cpt', FILTER_DEFAULT );
+	$cpt   = clean_cpt_param( filter_input( INPUT_GET, 'cpt', FILTER_DEFAULT ) );
 	if ( ! empty( $size ) ) {
 		if ( ! empty( \SIRSC::$use_cron ) ) {
 			\SIRSC\Cron\assess_task( 'cleanup_image_sizes_on_request', [
@@ -193,11 +216,11 @@ function bulk_cleanup() {
  * AJAX handler for cleanup all the files for an image size.
  */
 function bulk_raw_cleanup() {
-	verify_ajax_call_nonce();
+	verify_ajax_call_nonce( 'get', 'admin' );
 
-	$start = filter_input( INPUT_GET, 'start', FILTER_DEFAULT );
-	$type  = filter_input( INPUT_GET, 'type', FILTER_DEFAULT );
-	$cpt   = filter_input( INPUT_GET, 'cpt', FILTER_DEFAULT );
+	$start = clean_element_id_param( filter_input( INPUT_GET, 'start', FILTER_DEFAULT ) );
+	$type  = clean_size_param( filter_input( INPUT_GET, 'type', FILTER_DEFAULT ) );
+	$cpt   = clean_cpt_param( filter_input( INPUT_GET, 'cpt', FILTER_DEFAULT ) );
 	if ( ! empty( $type ) ) {
 		if ( ! empty( \SIRSC::$use_cron ) ) {
 			\SIRSC\Cron\assess_task( 'raw_cleanup_on_request', [
@@ -249,7 +272,8 @@ function single_regenerate() {
 
 	$id = filter_input( INPUT_GET, 'post-id', FILTER_VALIDATE_INT );
 	verify_attachment_access( $id, 'full' );
-	$pos     = filter_input( INPUT_GET, 'position', FILTER_DEFAULT );
+	$pos     = preg_replace( '/[^lcrtb]/', '', (string) filter_input( INPUT_GET, 'position', FILTER_DEFAULT ) );
+	$pos     = ( '' === $pos ) ? null : $pos; // No position keeps the default one (the processing relies on null).
 	$size    = clean_size_param( filter_input( INPUT_GET, 'size', FILTER_DEFAULT ) );
 	$quality = filter_input( INPUT_GET, 'quality', FILTER_DEFAULT );
 	$count   = filter_input( INPUT_GET, 'count', FILTER_VALIDATE_INT );
@@ -361,9 +385,9 @@ function get_image_single_size_info() {
  * AJAX handler for real time logs view.
  */
 function refresh_log() {
-	verify_ajax_call_nonce();
+	verify_ajax_call_nonce( 'get', 'admin' );
 
-	$type  = filter_input( INPUT_GET, 'type', FILTER_DEFAULT );
+	$type  = clean_log_param( filter_input( INPUT_GET, 'type', FILTER_DEFAULT ) );
 	$level = filter_input( INPUT_GET, 'level', FILTER_DEFAULT );
 	if ( ! empty( $level ) ) {
 		$settings = \get_option( 'sirsc_settings', [] );
@@ -392,9 +416,9 @@ function refresh_log() {
  * AJAX handler for resetting the logs.
  */
 function reset_log() {
-	verify_ajax_call_nonce();
+	verify_ajax_call_nonce( 'get', 'admin' );
 
-	$type = filter_input( INPUT_GET, 'type', FILTER_DEFAULT );
+	$type = clean_log_param( filter_input( INPUT_GET, 'type', FILTER_DEFAULT ) );
 	if ( ! empty( $type ) ) {
 		\SIRSC\Debug\log_delete( $type );
 	}

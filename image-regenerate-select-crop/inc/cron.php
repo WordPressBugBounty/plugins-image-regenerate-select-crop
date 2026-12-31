@@ -158,6 +158,12 @@ function assess_task( string $name = '', array $args = [] ) {
  * @param string $hook Hook handle.
  */
 function cancel_task( string $hook = '' ) {
+	$jobs = (array) \get_option( 'sirsc_jobs_list', [] );
+	if ( 0 !== strpos( $hook, 'SIRSC-' ) || empty( $jobs[ $hook ] ) ) {
+		// Only the tasks of the plugin can be canceled.
+		return;
+	}
+
 	$info = get_hook_info( $hook );
 	trigger_task_unschedule( $hook );
 	?>

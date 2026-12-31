@@ -829,7 +829,7 @@ if ( defined( 'WP_CLI' ) && WP_CLI ) {
 					if ( $verbose ) {
 						WP_CLI::line( 'Replace: ' . $old . ' -> ' . $new );
 					}
-					\WP_CLI::runcommand( 'search-replace "' . $old . '" "' . $new . '" --precise --quiet', [] );
+					\WP_CLI::runcommand( 'search-replace ' . escapeshellarg( (string) $old ) . ' ' . escapeshellarg( (string) $new ) . ' --precise --quiet', [] );
 					if ( $use_progress ) {
 						$progress->tick();
 					}

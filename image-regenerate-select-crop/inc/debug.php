@@ -445,7 +445,7 @@ function log_init( string $name = 'tracer' ): void {
 	$prefix = log_prefix();
 	$path   = log_root();
 
-	$file = $path . '/' . \esc_attr( $prefix . $name ) . '.log';
+	$file = $path . '/' . \esc_attr( $prefix . \sanitize_file_name( $name ) ) . '.log';
 	if ( ! is_file( $file ) ) {
 		$fs->mkdir( $path );
 		if ( $fs->is_writable( $path ) ) {
@@ -453,7 +453,7 @@ function log_init( string $name = 'tracer' ): void {
 		}
 	}
 
-	$file = $path . '/' . \esc_attr( $prefix . $name ) . '-last.log';
+	$file = $path . '/' . \esc_attr( $prefix . \sanitize_file_name( $name ) ) . '-last.log';
 	if ( ! is_file( $file ) ) {
 		$fs->mkdir( $path );
 		if ( $fs->is_writable( $path ) ) {
@@ -473,7 +473,7 @@ function log_read( string $name = 'tracer' ): string {
 	$prefix = log_prefix();
 	$path   = log_root();
 
-	$file = $path . '/' . \esc_attr( $prefix . $name ) . '.log';
+	$file = $path . '/' . \esc_attr( $prefix . \sanitize_file_name( $name ) ) . '.log';
 	if ( is_file( $file ) ) {
 		$content = $fs->get_contents( $file );
 		if ( 'tracer' === $name || 'bulk' === $name ) {
@@ -569,12 +569,12 @@ function log_delete( string $name = 'tracer' ) {
 	$prefix = log_prefix();
 	$path   = log_root();
 
-	$file = $path . '/' . \esc_attr( $prefix . $name ) . '.log';
+	$file = $path . '/' . \esc_attr( $prefix . \sanitize_file_name( $name ) ) . '.log';
 	if ( is_file( $file ) ) {
 		$fs->delete( $file );
 	}
 
-	$file = $path . '/' . \esc_attr( $prefix . $name ) . '-last.log';
+	$file = $path . '/' . \esc_attr( $prefix . \sanitize_file_name( $name ) ) . '-last.log';
 	if ( is_file( $file ) ) {
 		$fs->delete( $file );
 	}
@@ -591,7 +591,7 @@ function log_prepare_content( $ob, bool $no_changes = false ) { // phpcs:ignore
 	if ( ! empty( $ob ) ) {
 		$upl_dir = \wp_upload_dir();
 		$path    = $upl_dir['basedir'];
-		$path    = str_replace( chr( 93 ), '/', $path );
+		$path    = str_replace( chr( 92 ), '/', $path );
 		if ( true === $no_changes ) {
 			$ob_text = $ob . PHP_EOL;
 		} else {

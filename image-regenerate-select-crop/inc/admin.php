@@ -325,7 +325,6 @@ function load_assets() {
 			'button_cleanup'         => \__( 'Raw Cleanup', 'sirsc' ),
 			'regenerate_log_title'   => \__( 'Regenerate Log', 'sirsc' ),
 			'cleanup_log_title'      => \__( 'Cleanup Log', 'sirsc' ),
-			'upload_root_path'       => \trailingslashit( $upls['basedir'] ),
 			'display_small_buttons'  => ! empty( \SIRSC::$settings['listing_tiny_buttons'] ) ? ' tiny' : '',
 			'admin_featured_size'    => \get_option( 'sirsc_admin_featured_size' ),
 			'confirm_raw_cleanup'    => \__( 'This action will remove all images generated for this attachment, except for the original file. Are you sure you want proceed?', 'sirsc' ),
@@ -413,7 +412,7 @@ function show_plugin_top_info() {
  * @param string $slug Setting slug.
  */
 function setting_is_readonly( $slug ) { // phpcs:ignore
-	$cpt = filter_input( INPUT_GET, '_sirsc_post_types', FILTER_DEFAULT );
+	$cpt = \sanitize_key( (string) filter_input( INPUT_GET, '_sirsc_post_types', FILTER_DEFAULT ) );
 	if ( empty( $cpt ) ) {
 		// Fail-fast.
 		return;
@@ -429,7 +428,7 @@ function setting_is_readonly( $slug ) { // phpcs:ignore
  * The setting has custom background.
  */
 function has_custom_color() {
-	$cpt = filter_input( INPUT_GET, '_sirsc_post_types', FILTER_DEFAULT );
+	$cpt = \sanitize_key( (string) filter_input( INPUT_GET, '_sirsc_post_types', FILTER_DEFAULT ) );
 	if ( empty( $cpt ) ) {
 		// Fail-fast.
 		return;
@@ -472,7 +471,7 @@ function image_regenerate_select_crop_settings() {
 	];
 
 	$post_types        = \SIRSC\Helper\get_all_post_types_plugin();
-	$_sirsc_post_types = filter_input( INPUT_GET, '_sirsc_post_types', FILTER_DEFAULT );
+	$_sirsc_post_types = \sanitize_key( (string) filter_input( INPUT_GET, '_sirsc_post_types', FILTER_DEFAULT ) );
 	\SIRSC::$settings  = \SIRSC::prepare_settings_list();
 	$settings          = \SIRSC::$settings;
 
@@ -1062,7 +1061,7 @@ function sirsc_custom_rules_settings() {
 	}
 
 	$post_types              = \SIRSC\Helper\get_all_post_types_plugin();
-	$_sirsc_post_types       = filter_input( INPUT_GET, '_sirsc_post_types', FILTER_DEFAULT );
+	$_sirsc_post_types       = \sanitize_key( (string) filter_input( INPUT_GET, '_sirsc_post_types', FILTER_DEFAULT ) );
 	$settings                = \maybe_unserialize( \get_option( 'sirsc_settings' ) );
 	$default_plugin_settings = $settings;
 	if ( ! empty( $_sirsc_post_types ) ) {

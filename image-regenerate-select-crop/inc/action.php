@@ -36,6 +36,7 @@ function compute_original_list_from_meta( $meta = [] ) { // phpcs:ignore
 		$result['originals'][] = basename( $meta['file'] );
 		if ( ! empty( $meta['original_image'] ) ) {
 			$result['originals'][] = \trailingslashit( $result['folder'] ) . $meta['original_image'];
+			$result['originals'][] = basename( (string) $meta['original_image'] );
 		}
 	}
 
@@ -61,6 +62,11 @@ function handle_cleanup_removable_file( $id, $removable, $wpcli = false, $verbos
 			'success' => [],
 			'error'   => [],
 		];
+	}
+
+	if ( file_exists( $removable ) && ! empty( $id ) && ! \SIRSC::can_delete_generated_file( (int) $id, (string) $removable ) ) {
+		// Fail-safe: outside the uploads folder, or the file belongs to another attachment.
+		return;
 	}
 
 	if ( file_exists( $removable ) ) {
@@ -124,8 +130,8 @@ function cleanup_attachment_all_sizes( $id, $wpcli = false, $verbose = false ) {
 	} elseif ( ! empty( $meta['sizes'] ) ) {
 		$info = compute_original_list_from_meta( $meta );
 		foreach ( $meta['sizes'] as $sname => $sinfo ) {
-			if ( ! in_array( $sinfo['file'], $info['originals'], true ) ) {
-				handle_cleanup_removable_file( $id, $info['path'] . $sinfo['file'], $wpcli, $verbose );
+			if ( ! empty( $sinfo['file'] ) && ! in_array( $sinfo['file'], $info['originals'], true ) ) {
+				handle_cleanup_removable_file( $id, $info['path'] . basename( $sinfo['file'] ), $wpcli, $verbose );
 			}
 		}
 		$update_metadata = true;

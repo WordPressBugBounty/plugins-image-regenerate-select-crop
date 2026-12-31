@@ -31,21 +31,36 @@ function process_subsize_for_file( $post_id, $name, $file_w, $file_h, $pick_crop
 		return false;
 	}
 
-	// Assess the original file info and predicted subsize.
-	$assessed = predict_subsize( $name, $file_w, $file_h );
 	$position = \SIRSC\Helper\crop_string_to_array( $pick_crop ?? $info['position'] );
 	$quality  = ! empty( $pick_quality ) ? (int) $pick_quality : $info['quality'];
 	$filename = \get_attached_file( $post_id );
 
 	if ( false === \apply_filters( 'sirsc_keep_scaled', false ) ) {
-		if ( substr_count( $filename, '-scaled.' ) || substr_count( $filename, '-scaled-' ) ) {
-			$initial  = $filename;
-			$filename = str_replace( '-scaled.', '.', $filename );
-			$filename = str_replace( '-scaled-', '-', $filename );
+		$maybe_meta = (array) \wp_get_attachment_metadata( $post_id );
+		$base_name  = \wp_basename( $filename );
+		if ( ( substr_count( $base_name, '-scaled.' ) || substr_count( $base_name, '-scaled-' ) ) && ! empty( $maybe_meta['original_image'] ) ) {
+			// Only the original of this attachment (from its metadata) can replace the scaled file.
+			$candidate = \trailingslashit( dirname( $filename ) ) . \wp_basename( (string) $maybe_meta['original_image'] );
+			if ( file_exists( $candidate ) ) {
+				$initial  = $filename;
+				$filename = $candidate;
 
-			\update_attached_file( $post_id, $filename );
+				\update_attached_file( $post_id, $filename );
+			}
 		}
 	}
+
+	if ( ! empty( $initial ) && $initial !== $filename ) {
+		// The original replaced the scaled file as the source: the prediction must use the dimensions of the file that is loaded.
+		$real = \SIRSC::cached_getimagesize( $filename );
+		if ( ! empty( $real[0] ) && ! empty( $real[1] ) ) {
+			$file_w = (int) $real[0];
+			$file_h = (int) $real[1];
+		}
+	}
+
+	// Assess the source file info and predicted subsize.
+	$assessed = predict_subsize( $name, $file_w, $file_h );
 
 	$editor = \wp_get_image_editor( $filename );
 	if ( ! \is_wp_error( $editor ) ) {

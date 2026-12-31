@@ -28,6 +28,11 @@ function is_configured() {
  * Admin notices.
  */
 function admin_notices() {
+	if ( ! \current_user_can( 'manage_options' ) ) {
+		// The notices (errors with server paths, activation info) are for the options managers.
+		return;
+	}
+
 	maybe_upgrade();
 	maybe_not_configured();
 	maybe_process_info();
